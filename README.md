@@ -6,6 +6,19 @@ Herramienta local-first para cifrar archivos y carpetas en Windows, macOS y Linu
 > para proteger información real.
 
 - [Especificación técnica](SecureVault-Technical-Specification.md)
+- [Arquitectura](docs/arquitectura.md)
+
+## Desarrollo
+
+Requiere Go 1.27 o posterior. Con la configuración predeterminada, Go descarga
+la versión exacta fijada en `go.mod`.
+
+```bash
+go run ./cmd/securevault version
+gofmt -l .
+go vet ./...
+go test -race ./...
+```
 
 ## Flujo de ramas
 
