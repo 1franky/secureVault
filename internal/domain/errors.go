@@ -22,6 +22,13 @@ var (
 	ErrCorrupted = errors.New("datos cifrados dañados o alterados")
 	// ErrDestinationExists indica que el destino existe y no se autorizó sobrescribirlo.
 	ErrDestinationExists = errors.New("el destino ya existe")
+	// ErrSameFile indica que el origen y el destino son el mismo archivo.
+	ErrSameFile = errors.New("el origen y el destino son el mismo archivo")
+	// ErrNotRegularFile indica un directorio, enlace o archivo especial donde se
+	// esperaba un archivo regular.
+	ErrNotRegularFile = errors.New("no es un archivo regular")
+	// ErrSourceChanged indica que el origen cambió mientras se procesaba.
+	ErrSourceChanged = errors.New("el archivo de origen cambió durante la operación")
 	// ErrUnsafePath indica una ruta que saldría del directorio de destino.
 	ErrUnsafePath = errors.New("ruta no segura")
 )

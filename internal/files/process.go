@@ -1,0 +1,180 @@
+// Package files lee y escribe archivos de forma segura: el resultado solo
+// aparece en su destino cuando está completo.
+package files
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+
+	"github.com/1franky/secureVault/internal/domain"
+)
+
+// tempPattern identifica los temporales, que se crean junto al destino.
+const tempPattern = ".securevault-*.tmp"
+
+// Process aplica transform al contenido de src y publica el resultado en dst.
+//
+// Escribe en un temporal del mismo directorio y lo renombra solo si todo termina
+// bien; ante un error o una cancelación, lo elimina y no toca dst. Nunca modifica
+// src. Si dst existe, devuelve ErrDestinationExists salvo que overwrite sea true.
+//
+// El resultado se crea con permisos de lectura y escritura solo para el usuario.
+func Process(ctx context.Context, src, dst string, overwrite bool, transform func(io.Writer, io.Reader) error) error {
+	in, before, err := openSource(src)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+
+	if err := checkDestination(dst, before, overwrite); err != nil {
+		return err
+	}
+
+	tmp, err := os.CreateTemp(filepath.Dir(dst), tempPattern)
+	if err != nil {
+		return fmt.Errorf("crear temporal: %w", err)
+	}
+	defer func() {
+		// Tras publicar ya no existe, o es un segundo enlace que sobra. En
+		// Windows hay que cerrarlo antes de eliminarlo.
+		_ = tmp.Close()
+		_ = os.Remove(tmp.Name())
+	}()
+
+	if err := transform(tmp, &contextReader{ctx, in}); err != nil {
+		return err
+	}
+	after, err := in.Stat()
+	if err != nil {
+		return fmt.Errorf("comprobar origen: %w", err)
+	}
+	if after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
+		return fmt.Errorf("%s: %w", src, domain.ErrSourceChanged)
+	}
+	if err := tmp.Sync(); err != nil {
+		return fmt.Errorf("sincronizar temporal: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("cerrar temporal: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := publish(tmp.Name(), dst, overwrite); err != nil {
+		return err
+	}
+	syncDir(filepath.Dir(dst))
+	return nil
+}
+
+func openSource(path string) (*os.File, fs.FileInfo, error) {
+	// Se comprueba antes de abrir porque abrir una tubería puede bloquearse.
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, nil, fmt.Errorf("abrir origen: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, nil, fmt.Errorf("%s: %w", path, domain.ErrNotRegularFile)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil, fmt.Errorf("abrir origen: %w", err)
+	}
+	if info, err = f.Stat(); err != nil {
+		_ = f.Close()
+		return nil, nil, fmt.Errorf("abrir origen: %w", err)
+	}
+	return f, info, nil
+}
+
+// checkDestination descarta pronto los destinos no válidos, antes de procesar un
+// archivo grande. La garantía de no sobrescribir la da publish.
+func checkDestination(dst string, src fs.FileInfo, overwrite bool) error {
+	if info, err := os.Stat(dst); err == nil && os.SameFile(src, info) {
+		return fmt.Errorf("%s: %w", dst, domain.ErrSameFile)
+	}
+	info, err := os.Lstat(dst)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return fmt.Errorf("comprobar destino: %w", err)
+	case !overwrite:
+		return fmt.Errorf("%s: %w", dst, domain.ErrDestinationExists)
+	case !info.Mode().IsRegular():
+		return fmt.Errorf("%s: %w", dst, domain.ErrNotRegularFile)
+	}
+	return nil
+}
+
+func publish(tmp, dst string, overwrite bool) error {
+	if overwrite {
+		if err := os.Rename(tmp, dst); err != nil {
+			return fmt.Errorf("publicar resultado: %w", err)
+		}
+		return nil
+	}
+	// os.Rename reemplaza el destino; un enlace falla si ya existe, incluso si
+	// otro proceso lo creó hace un instante.
+	err := os.Link(tmp, dst)
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("%s: %w", dst, domain.ErrDestinationExists)
+	}
+	return publishReserved(tmp, dst)
+}
+
+// publishReserved sirve para sistemas de archivos sin enlaces, como exFAT:
+// reserva el nombre con un archivo vacío y lo reemplaza. Un corte entre ambos
+// pasos puede dejar ese archivo vacío.
+func publishReserved(tmp, dst string) error {
+	f, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("%s: %w", dst, domain.ErrDestinationExists)
+	}
+	if err != nil {
+		return fmt.Errorf("reservar destino: %w", err)
+	}
+	err = f.Close()
+	if err == nil {
+		err = os.Rename(tmp, dst)
+	}
+	if err != nil {
+		_ = os.Remove(dst)
+		return fmt.Errorf("publicar resultado: %w", err)
+	}
+	return nil
+}
+
+// syncDir intenta que el cambio de nombre resista un corte de energía. No todos
+// los sistemas lo permiten y el resultado ya es visible, así que no falla.
+func syncDir(dir string) {
+	if runtime.GOOS == "windows" {
+		return
+	}
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
+}
+
+// contextReader detiene la lectura cuando se cancela el contexto.
+type contextReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c *contextReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}
