@@ -1,0 +1,16 @@
+.DS_Store
+/bin/
+/dist/
+/build/
+node_modules/
+*.test
+*.out
+*.db
+.env
+.env.*
+
+# Material sensible: nunca debe llegar al repositorio
+*.agekey
+*.key
+*.pem
+*.p12

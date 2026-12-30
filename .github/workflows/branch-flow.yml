@@ -1,0 +1,29 @@
+name: Flujo de ramas
+
+on:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  branch-flow:
+    name: branch-flow
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar rama de origen
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ "$BASE" == "main" ]]; then
+            if [[ "$HEAD" == "develop" && "$HEAD_REPO" == "$REPO" ]]; then exit 0; fi
+            echo "::error::main solo acepta pull requests desde develop."
+            exit 1
+          fi
+          if [[ "$HEAD" =~ ^feature/task-[0-9]{4}$ ]]; then exit 0; fi
+          echo "::error::develop solo acepta ramas feature/task-xxxx (cuatro dígitos)."
+          exit 1
