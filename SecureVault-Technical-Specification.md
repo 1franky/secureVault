@@ -102,7 +102,12 @@ Confirmar en la versión seleccionada la API concreta para:
 -   Destinatarios X25519.
 -   Destinatarios basados en contraseña Scrypt.
 -   Cifrado y descifrado mediante `io.Reader` / `io.Writer`.
--   Múltiples destinatarios para un mismo archivo.
+-   Múltiples destinatarios X25519 para un mismo archivo.
+
+**Restricción comprobada en age v1.4.0:** un destinatario Scrypt debe
+ser el único del archivo. No puede combinarse con destinatarios X25519
+ni con otro Scrypt. El modo `both` se diseña teniendo esto en cuenta
+(ver 3.2).
 
 No asumir APIs ni inventar nombres de tipos: consultar la documentación
 y los ejemplos de la versión fijada en `go.mod`.
@@ -118,10 +123,44 @@ SecureVault debe soportar tres modos:
     usuario.
 -   **password:** cifrado mediante una contraseña larga elegida por el
     usuario.
--   **both:** el mismo objeto cifrado para dos vías de recuperación:
-    identidad y contraseña. Verificar que la biblioteca age seleccionada
-    permite múltiples destinatarios y probar ambos caminos de
-    descifrado.
+-   **both:** dos vías de recuperación independientes, identidad y
+    contraseña, mediante una clave de Vault protegida por separado para
+    cada una.
+
+#### Clave de Vault
+
+Cada Vault, en cualquiera de los tres modos, tiene su propia identidad
+age X25519, generada al crearlo. Los objetos y el manifiesto se cifran
+solo para esa clave. La clave de Vault se guarda únicamente cifrada, en
+uno o dos archivos age independientes:
+
+  Modo         `keys/identity.age`   `keys/password.age`
+  ------------ --------------------- ---------------------
+  `identity`   Sí                    No
+  `password`   No                    Sí
+  `both`       Sí                    Sí
+
+-   `identity.age` contiene la clave de Vault cifrada para la identidad
+    del usuario (X25519).
+-   `password.age` contiene la misma clave cifrada con la contraseña
+    (Scrypt).
+
+Consecuencias:
+
+-   Scrypt se ejecuta una vez al abrir el Vault, no una vez por objeto.
+-   Cambiar la contraseña solo reescribe `password.age`; no hace falta
+    recifrar los objetos.
+-   Cambiar o quitar una credencial **no revoca** el acceso de quien
+    conserve una copia anterior del Vault y la credencial antigua. La
+    revocación hacia adelante exige generar otra clave de Vault y
+    recifrar los objetos. Explicarlo al usuario.
+
+#### Archivos individuales
+
+-   En modo `identity` o `password` se genera un único archivo age `.sv`,
+    sin Vault.
+-   En modo `both` siempre se crea un Vault, aunque contenga un solo
+    archivo. Así se evita diseñar un contenedor propio.
 
 En el modo `both`, una persona que posea cualquiera de las dos
 credenciales podrá descifrar el objeto. Explicar claramente esta
@@ -179,8 +218,8 @@ El núcleo no debe importar paquetes de GUI, CLI ni proveedores de nube.
 ``` text
 securevault/
 ├── cmd/
-│   ├── securevault/          # Aplicación de escritorio / entrypoint Wails
-│   └── securevault-cli/      # CLI
+│   ├── securevault/          # CLI
+│   └── securevault-desktop/  # Aplicación de escritorio / entrypoint Wails
 ├── internal/
 │   ├── domain/
 │   │   ├── vault.go
@@ -282,15 +321,29 @@ a un destino temporal o a un sink seguro, según las capacidades de la
 biblioteca. No afirmar que se ha verificado el contenido si solo se
 comprobó que el archivo existe.
 
+Límites que deben documentarse y no exagerarse en la interfaz:
+
+-   age detecta alteraciones del contenido cifrado, pero el cifrado para
+    una identidad no demuestra quién creó el archivo: cualquiera que
+    conozca el destinatario público puede generar otro archivo válido.
+-   La verificación no detecta por sí sola que un Vault completo se haya
+    sustituido por una versión anterior legítima.
+-   No usar mensajes absolutos como "All systems secure". Indicar qué se
+    comprobó y cuándo.
+
 ## 6. Formato Vault
 
-Un Vault agrupa objetos cifrados y un manifiesto cifrado.
+Un Vault agrupa objetos cifrados, un manifiesto cifrado y la clave de
+Vault protegida según el modo elegido (ver 3.2).
 
 Ejemplo conceptual:
 
 ``` text
 MisFotos.svault/
 ├── manifest.sv
+├── keys/
+│   ├── identity.age          # Modos identity y both
+│   └── password.age          # Modos password y both
 └── objects/
     ├── <object-id-1>.sv
     ├── <object-id-2>.sv
@@ -310,6 +363,19 @@ serialización. - Identificadores de objetos. - Política de actualización
 del manifiesto. - Compatibilidad hacia adelante y hacia atrás. -
 Migraciones de formato. - Tratamiento de archivos duplicados. -
 Integridad y consistencia entre manifiesto y objetos.
+
+Orden de escritura para que una interrupción no deje el Vault
+inconsistente:
+
+1.  Escribir y sincronizar los objetos nuevos con identificadores nuevos.
+2.  Escribir el manifiesto nuevo en un temporal y sincronizarlo.
+3.  Reemplazar el manifiesto anterior mediante renombrado.
+4.  Eliminar los objetos que ya no estén referenciados.
+
+Si el proceso se interrumpe antes del paso 3, el manifiesto anterior
+sigue siendo válido. Los objetos huérfanos se detectan y se pueden
+limpiar; un objeto referenciado que falte es un error de integridad.
+Validar el comportamiento del renombrado en cada sistema operativo.
 
 No diseñar deduplicación basada en hashes visibles del contenido sin
 analizar primero la filtración de igualdad y otros metadatos.
@@ -350,7 +416,8 @@ los objetos cifrados.
 
 ## 8. CLI propuesta
 
-Nombre del ejecutable: `securevault`.
+Nombre del ejecutable: `securevault`. La aplicación de escritorio usa
+`securevault-desktop` para evitar conflictos.
 
 Comandos previstos:
 
@@ -400,7 +467,11 @@ secretos en logs ni en pantallas de diagnóstico. - La GUI debe llamar a
 servicios de aplicación compartidos; no duplicar lógica de negocio.
 
 Antes de implementar, confirmar los requisitos de compilación de Wails
-v3 para cada plataforma.
+v3 para cada plataforma y fijar una versión concreta; no usar builds
+nightly.
+
+La sección Cloud Storage y los estados de sincronización no se muestran
+hasta que exista M07.
 
 ## 10. Seguridad y recuperación
 
@@ -427,6 +498,9 @@ y evitar copias innecesarias, documentando las limitaciones.
 
 ## 11. Roadmap
 
+**MVP: M01 a M05.** Una CLI capaz de cifrar, restaurar y verificar, con
+copia manual a la nube. La GUI (M06) y la nube (M07) son posteriores.
+
 ### M01 --- Project Foundation
 
 -   Inicializar repositorio y módulo Go.
@@ -445,13 +519,15 @@ pasan y la estructura está documentada.
 -   Generar y parsear identidades.
 -   Implementar cifrado por identidad.
 -   Implementar cifrado por contraseña.
--   Implementar múltiples destinatarios para modo dual.
+-   Generar la clave de Vault y protegerla por identidad, por contraseña
+    o por ambas vías.
 -   Implementar descifrado.
 -   Probar ambos caminos de recuperación.
 -   Documentar formato y decisiones.
 
 **Criterio de aceptación:** pruebas de ida y vuelta correctas para los
-tres modos, incluyendo descifrado dual por cada credencial por separado.
+tres modos. En modo dual, la clave de Vault se recupera con cada
+credencial por separado y descifra los mismos objetos.
 
 ### M03 --- File Processing
 
@@ -470,17 +546,22 @@ byte por byte; los originales permanecen intactos.
 -   Crear Vault.
 -   Cifrar carpetas.
 -   Manifiesto cifrado.
+-   Cambiar la contraseña sin recifrar los objetos.
+-   Escritura consistente ante interrupciones.
 -   Restaurar estructura.
 -   Verificar integridad.
 -   Pruebas de rutas maliciosas y enlaces simbólicos.
 
 **Criterio de aceptación:** restauración segura de estructuras de
-carpetas y rechazo de rutas peligrosas.
+carpetas, rechazo de rutas peligrosas y Vault legible tras interrumpir
+una escritura.
 
 ### M05 --- CLI
 
 -   Comandos y subcomandos.
 -   Gestión de claves.
+-   Almacén seguro del sistema operativo (macOS, Windows y Linux), con
+    alternativa documentada si no está disponible.
 -   Operaciones de Vault.
 -   Salida JSON y códigos de salida.
 -   Progreso y cancelación.
@@ -502,22 +583,27 @@ la CLI.
 
 ### M07 --- Cloud Integration
 
+Alcance inicial: subir y descargar Vaults con un solo proveedor.
+
 -   Diseñar y validar adaptador.
 -   Implementar proveedor inicial.
 -   OAuth y almacenamiento seguro de tokens.
--   Subida y descarga.
--   Sincronización incremental.
--   Conflictos y reintentos.
+-   Subida y descarga, con reintentos.
 
 **Criterio de aceptación:** subir y recuperar un Vault sin exponer
 contenido ni secretos.
+
+La sincronización incremental, la resolución de conflictos, la
+propagación de borrados y los proveedores adicionales quedan para una
+fase posterior con especificación propia.
 
 ### M08 --- Production Release
 
 -   Pruebas de seguridad y recuperación.
 -   Pruebas de rendimiento.
 -   Builds e instaladores.
--   Firma de aplicaciones.
+-   Firma de aplicaciones. Requiere obtener con antelación los
+    certificados de macOS y Windows, que tienen costo y trámites.
 -   Documentación de usuario.
 -   Política de versiones del formato.
 
@@ -537,8 +623,10 @@ Como mínimo:
   Identidad incorrecta       Descifrado rechazado
   Modo dual con identidad    Descifrado exitoso
   Modo dual con contraseña   Descifrado exitoso
+  Cambio de contraseña       La nueva abre; la anterior no
   Archivo alterado           Verificación/descifrado falla
   Proceso interrumpido       No publicar resultado incompleto
+  Vault interrumpido         El manifiesto anterior sigue válido
   Destino existente          No sobrescribir por defecto
   Ruta `../` maliciosa       Rechazar extracción
   Restauración en otro SO    Resultado equivalente
@@ -572,6 +660,18 @@ generador de código indiscriminado.
 15. Si una decisión criptográfica o de formato no está suficientemente
     especificada, detenerse y presentar alternativas en lugar de
     improvisar.
+
+### Flujo de ramas
+
+``` text
+feature/task-xxxx  --PR-->  develop  --PR-->  main
+```
+
+-   Nadie publica directamente en `main` ni en `develop`.
+-   `main` solo recibe pull requests desde `develop`.
+-   `develop` solo recibe pull requests desde ramas `feature/task-xxxx`,
+    donde `xxxx` es el número de tarea de cuatro dígitos.
+-   Cada rama `feature/task-xxxx` se crea a partir de `develop`.
 
 ### Primer encargo del agente
 
