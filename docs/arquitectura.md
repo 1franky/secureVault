@@ -2,13 +2,15 @@
 
 La especificación completa está en
 [SecureVault-Technical-Specification.md](../SecureVault-Technical-Specification.md).
-Este documento describe lo que ya existe en el código.
+Este documento describe lo que ya existe en el código. Las decisiones de cifrado
+están en [criptografia.md](criptografia.md).
 
 ## Estructura actual
 
 ```text
 cmd/securevault/    CLI; por ahora solo el comando version
 internal/domain/    Tipos, reglas y errores de dominio
+internal/crypto/    Cifrado con age, identidades y clave de Vault
 ```
 
 Los demás paquetes de la especificación se crearán en la fase que los necesite.

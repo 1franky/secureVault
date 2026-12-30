@@ -10,6 +10,12 @@ import "errors"
 var (
 	// ErrInvalidMode indica un modo de protección desconocido.
 	ErrInvalidMode = errors.New("modo de protección no válido")
+	// ErrInvalidKey indica una clave con un formato no válido.
+	ErrInvalidKey = errors.New("formato de clave no válido")
+	// ErrEmptyPassword indica que no se proporcionó una contraseña.
+	ErrEmptyPassword = errors.New("la contraseña está vacía")
+	// ErrCredentialMismatch indica que las credenciales no son las que exige el modo.
+	ErrCredentialMismatch = errors.New("las credenciales no corresponden al modo de protección")
 	// ErrInvalidCredential indica que la identidad o la contraseña no abre los datos.
 	ErrInvalidCredential = errors.New("credencial incorrecta")
 	// ErrCorrupted indica datos cifrados alterados, truncados o incompletos.

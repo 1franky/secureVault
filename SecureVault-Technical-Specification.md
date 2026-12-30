@@ -98,16 +98,18 @@ realizarse localmente antes de cualquier transferencia.
 Usar `filippo.io/age` como primera opción para cifrado de archivos.
 Confirmar en la versión seleccionada la API concreta para:
 
--   Identidades X25519.
--   Destinatarios X25519.
+-   Identidades híbridas poscuánticas (`HybridIdentity`).
+-   Destinatarios híbridos poscuánticos (`HybridRecipient`).
 -   Destinatarios basados en contraseña Scrypt.
 -   Cifrado y descifrado mediante `io.Reader` / `io.Writer`.
--   Múltiples destinatarios X25519 para un mismo archivo.
 
 **Restricción comprobada en age v1.4.0:** un destinatario Scrypt debe
-ser el único del archivo. No puede combinarse con destinatarios X25519
-ni con otro Scrypt. El modo `both` se diseña teniendo esto en cuenta
-(ver 3.2).
+ser el único del archivo. No puede combinarse con otros destinatarios.
+El modo `both` se diseña teniendo esto en cuenta (ver 3.2).
+
+**Tipo de clave:** age v1.4.0 marca X25519 como obsoleto para claves
+nuevas porque no resiste futuros ordenadores cuánticos. SecureVault usa
+únicamente claves híbridas poscuánticas.
 
 No asumir APIs ni inventar nombres de tipos: consultar la documentación
 y los ejemplos de la versión fijada en `go.mod`.
@@ -130,7 +132,7 @@ SecureVault debe soportar tres modos:
 #### Clave de Vault
 
 Cada Vault, en cualquiera de los tres modos, tiene su propia identidad
-age X25519, generada al crearlo. Los objetos y el manifiesto se cifran
+age híbrida, generada al crearlo. Los objetos y el manifiesto se cifran
 solo para esa clave. La clave de Vault se guarda únicamente cifrada, en
 uno o dos archivos age independientes:
 
@@ -141,7 +143,7 @@ uno o dos archivos age independientes:
   `both`       Sí                    Sí
 
 -   `identity.age` contiene la clave de Vault cifrada para la identidad
-    del usuario (X25519).
+    del usuario.
 -   `password.age` contiene la misma clave cifrada con la contraseña
     (Scrypt).
 
