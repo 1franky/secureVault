@@ -52,6 +52,6 @@ jobs:
       - name: Código generado al día
         if: runner.os == 'Linux'
         run: |
-          go run github.com/wailsapp/wails/v3/cmd/wails3@$WAILS_VERSION generate bindings -clean -ts -i -names -f "-tags desktop" -d desktop/frontend/bindings ./cmd/securevault-desktop
+          go run github.com/wailsapp/wails/v3/cmd/wails3@"$WAILS_VERSION" generate bindings -clean -ts -i -names -f "-tags desktop" -d desktop/frontend/bindings ./cmd/securevault-desktop
           git diff --exit-code
           test -z "$(git status --porcelain)"

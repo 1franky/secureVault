@@ -23,6 +23,7 @@ internal/crypto/       Cifrado con age, identidades y clave de Vault
 internal/keys/         Identidades en el almacén del sistema y respaldos
 internal/files/        Lectura y publicación segura de archivos
 internal/vault/        Vaults: crear, añadir, restaurar y verificar
+packaging/             Iconos, instaladores y comprobación de versiones
 internal/cloud/        Sesión y copias en Google Drive
 ```
 

@@ -6,10 +6,21 @@ Herramienta local-first para cifrar archivos y carpetas en Windows, macOS y Linu
 > deben usarse todavía como única copia de información importante.
 
 - [Especificación técnica](SecureVault-Technical-Specification.md)
+- [Instalación](docs/instalacion.md)
 - [Comandos](docs/cli.md)
 - [Aplicación de escritorio](docs/escritorio.md)
 - [Copias en Google Drive](docs/nube.md)
 - [Arquitectura](docs/arquitectura.md)
+- [Pruebas y rendimiento](docs/pruebas.md)
+- [Versiones y compatibilidad](docs/versiones.md)
+
+## Instalar
+
+Descarga el archivo de tu sistema de la
+[página de versiones](https://github.com/1franky/secureVault/releases) y sigue
+[docs/instalacion.md](docs/instalacion.md). No llevan firma de Apple ni de Microsoft: la
+guía explica cómo comprobarlos y abrirlos. Si aún no hay versiones publicadas, compila
+desde el código.
 
 ## Inicio rápido
 
@@ -167,3 +178,12 @@ git switch -c feature/task-0002
 git push -u origin feature/task-0002
 gh pr create --base develop
 ```
+
+## Licencia
+
+Todos los derechos reservados. Puedes ver el código en GitHub y descargar y usar gratis
+los archivos de la página de versiones. No se concede permiso para copiar, modificar ni
+redistribuir el código o esos archivos.
+
+Las dependencias conservan sus propias licencias, incluidas en cada descarga como
+`LICENCIAS-DE-TERCEROS.txt`.
