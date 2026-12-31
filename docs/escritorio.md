@@ -62,7 +62,8 @@ bin/securevault-desktop
 ```
 
 En Windows, añade `-ldflags "-H windowsgui"` para que no se abra una consola.
-Los instaladores y la firma corresponden a M08.
+Para crear los instaladores, consulta
+[versiones.md](versiones.md).
 
 La etiqueta `desktop` separa la aplicación del resto: sin ella, `go build ./...`
 y `go test ./...` no necesitan Node.js ni las bibliotecas gráficas.

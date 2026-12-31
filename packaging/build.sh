@@ -34,7 +34,8 @@ cli() { # SISTEMA ARQUITECTURA DESTINO
 }
 
 desktop() { # DESTINO [OPCIONES DEL ENLAZADOR]
-  go build -tags "desktop production" -ldflags "-s -w -X main.version=$version ${2:-}" -o "$1" ./cmd/securevault-desktop
+  # Con cgo, el identificador de compilación depende de la carpeta y la caché.
+  go build -tags "desktop production" -ldflags "-s -w -buildid= -X main.version=$version ${2:-}" -o "$1" ./cmd/securevault-desktop
 }
 
 fill() { sed "s/@VERSION@/$version/g" "$1" > "$2"; }
