@@ -43,7 +43,7 @@ func VerifyFile(ctx context.Context, path string, identity *crypto.Identity, pas
 	if (identity != nil) == (password != "") {
 		return domain.ErrCredentialMismatch
 	}
-	f, err := os.Open(path)
+	f, err := files.Open(path)
 	if err != nil {
 		return fmt.Errorf("abrir archivo: %w", err)
 	}

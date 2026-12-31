@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"time"
@@ -88,7 +87,7 @@ func (m *manifest) validate() error {
 }
 
 func readManifest(dir string, key *crypto.Identity) (*manifest, error) {
-	f, err := os.Open(filepath.Join(dir, manifestName))
+	f, err := files.Open(filepath.Join(dir, manifestName))
 	if err != nil {
 		return nil, fmt.Errorf("abrir manifiesto: %w", err)
 	}
