@@ -6,13 +6,16 @@ Este documento describe lo que ya existe en el código. Las decisiones de cifrad
 están en [criptografia.md](criptografia.md) y el manejo de archivos en
 [archivos.md](archivos.md), y el formato de los Vaults en
 [formato-vault.md](formato-vault.md). Los comandos se describen en
-[cli.md](cli.md).
+[cli.md](cli.md) y la aplicación gráfica en [escritorio.md](escritorio.md).
 
 ## Estructura actual
 
 ```text
 cmd/securevault/       Punto de entrada de la CLI
+cmd/securevault-desktop/  Punto de entrada de la aplicación de escritorio
 adapters/cli/          Comandos, entrada de contraseñas y formatos de salida
+adapters/desktop/      Servicio que usa la interfaz gráfica
+desktop/frontend/      Interfaz en React y TypeScript
 internal/application/  Casos de uso: cifrar, descifrar y verificar
 internal/domain/       Tipos, reglas y errores de dominio
 internal/crypto/       Cifrado con age, identidades y clave de Vault
@@ -53,6 +56,8 @@ GUI ni nube.
 | Cobra | v1.10.2 | M05 |
 | `zalando/go-keyring` | v0.2.9 | M05 |
 | `golang.org/x/term` | v0.49.0 | M05 |
-| Wails v3 | Por fijar | M06 |
+| Wails | v3.2.0 | M06 |
+| React | 19.3.1 | M06 |
+| TypeScript | 5.9.3 | M06 |
 
 Las dependencias se añaden a `go.mod` cuando el código empieza a usarlas.

@@ -2,11 +2,12 @@
 
 Herramienta local-first para cifrar archivos y carpetas en Windows, macOS y Linux.
 
-> **Estado:** en desarrollo. La CLI funciona, pero no debe usarse todavía como
-> única copia de información importante.
+> **Estado:** en desarrollo. La CLI y la aplicación de escritorio funcionan, pero no
+> deben usarse todavía como única copia de información importante.
 
 - [Especificación técnica](SecureVault-Technical-Specification.md)
 - [Comandos](docs/cli.md)
+- [Aplicación de escritorio](docs/escritorio.md)
 - [Arquitectura](docs/arquitectura.md)
 
 ## Inicio rápido
@@ -92,6 +93,17 @@ securevault version
 | `--yes` | Omite la confirmación en `vault remove` y `vault clean` |
 
 Los códigos de salida y el resto de detalles están en [docs/cli.md](docs/cli.md).
+
+## Aplicación de escritorio
+
+Requiere Node.js y, en Linux, GTK 4 y WebKitGTK; consulta
+[docs/escritorio.md](docs/escritorio.md).
+
+```bash
+cd desktop/frontend && npm ci && npm run build && cd ../..
+go build -tags "desktop production" -o bin/ ./cmd/securevault-desktop
+bin/securevault-desktop
+```
 
 ## Desarrollo
 

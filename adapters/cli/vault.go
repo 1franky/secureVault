@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/1franky/secureVault/internal/application"
 	"github.com/1franky/secureVault/internal/domain"
 	"github.com/1franky/secureVault/internal/vault"
 )
@@ -46,8 +47,8 @@ func (a *app) vaultCreateCommand() *cobra.Command {
 			return err
 		}
 		dir := args[0]
-		if filepath.Ext(dir) != vaultExt {
-			dir += vaultExt
+		if filepath.Ext(dir) != application.VaultExt {
+			dir += application.VaultExt
 		}
 		recipient, password, err := a.protect(ctx, c, mode)
 		if err != nil {
@@ -117,7 +118,7 @@ func (a *app) vaultInspectCommand() *cobra.Command {
 			count++
 			fmt.Fprintf(&text, "%10s  %s\n", size(e.Size), printable(e.Path))
 		}
-		total := contentSize(v)
+		total := v.Size()
 		fmt.Fprintf(&text, "%d archivos, %s\n", count, size(total))
 		if entries == nil {
 			entries = []vault.Entry{}
