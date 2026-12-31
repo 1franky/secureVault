@@ -142,7 +142,7 @@ func (v *Vault) verifyObject(ctx context.Context, e Entry) error {
 	if err := objectExists(object); err != nil {
 		return err
 	}
-	f, err := os.Open(object)
+	f, err := files.Open(object)
 	if err != nil {
 		return err
 	}

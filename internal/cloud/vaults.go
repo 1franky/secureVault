@@ -237,7 +237,7 @@ func (c *Client) fill(ctx context.Context, dir, folder string, list []vault.File
 	resumed := 0
 	report := reporter(ctx)
 	err = parallel(ctx, list, func(ctx context.Context, f vault.File) error {
-		file, err := os.Open(filepath.Join(dir, filepath.FromSlash(f.Path)))
+		file, err := files.Open(filepath.Join(dir, filepath.FromSlash(f.Path)))
 		if err != nil {
 			return fmt.Errorf("leer Vault: %w", err)
 		}

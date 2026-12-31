@@ -5,27 +5,69 @@ copiar la carpeta `.svault` a mano a cualquier servicio.
 
 ## Preparar la cuenta (solo una vez)
 
-Google exige que cada aplicación tenga un identificador propio. Créalo en tu cuenta;
-es gratis:
+Google exige que cada aplicación tenga un identificador propio. Se crea en tu cuenta,
+es gratis y termina con la descarga de un **archivo JSON de credenciales**, que es el que
+pide SecureVault. Los nombres de la consola pueden variar.
 
-1. Abre la [consola de Google Cloud](https://console.cloud.google.com/) y crea un
-   proyecto, por ejemplo `SecureVault`.
-2. En **APIs y servicios > Biblioteca**, busca **Google Drive API** y habilítala.
-3. En **Google Auth Platform**, pulsa **Comenzar** y completa el nombre de la
-   aplicación y tu correo. En **Público**, elige **Usuarios externos**.
-4. En **Acceso a los datos**, añade el permiso
-   `https://www.googleapis.com/auth/drive.file`.
-5. En **Público**, pulsa **Publicar aplicación**. Si queda en modo de prueba, tendrás
-   que añadirte como usuario de prueba y la sesión caducará cada 7 días.
-6. En **Clientes > Crear cliente**, elige **App de escritorio** y descarga el
-   archivo JSON.
+**1. Crea el proyecto.** Abre la [consola de Google Cloud](https://console.cloud.google.com/)
+y crea uno, por ejemplo `SecureVault`. Comprueba arriba que quede seleccionado.
 
-Los nombres de la consola pueden variar. No subas el archivo JSON a un repositorio.
-SecureVault lo guarda en el almacén de claves del sistema, así que puedes borrarlo
-después de conectar todos tus equipos.
+**2. Habilita Drive.** En **APIs y servicios > Biblioteca**, busca **Google Drive API** y
+pulsa **Habilitar**.
 
-**Usa el mismo archivo en todos tus equipos.** Con un cliente de otro proyecto,
-Google no muestra las copias que ya habías subido.
+**3. Configura la aplicación.** En **Google Auth Platform**, pulsa **Comenzar** y completa
+el nombre y tu correo. En **Público**, elige **Usuarios externos**. El logotipo no hace
+falta: Google solo lo muestra después de una verificación.
+
+**4. Añade el permiso.** En **Acceso a los datos**, añade solo
+`https://www.googleapis.com/auth/drive.file`. Otros permisos de
+Drive dan más acceso y pueden exigir verificación.
+
+**5. Autoriza tu cuenta.** En **Público**, elige una opción:
+
+| | Modo de prueba | Publicar aplicación |
+|---|---|---|
+| Qué hacer | Añade tu cuenta en **Usuarios de prueba** | Pulsa **Publicar aplicación** |
+| Quién puede entrar | Solo las cuentas añadidas | Cualquiera que tenga tu archivo JSON |
+| Duración de la sesión | 7 días; después hay que volver a conectar | No caduca a los 7 días |
+
+Empieza por el modo de prueba. Si más adelante publicas la aplicación, conecta de nuevo
+para obtener una sesión que no caduque a los 7 días.
+
+**Para uso personal no hace falta solicitar la verificación de Google**: `drive.file` no es
+un permiso sensible, y verificarla solo sirve para mostrar su nombre y logotipo.
+
+**6. Descarga el archivo.** En **Clientes > Crear cliente**, elige **App de escritorio**,
+no «Aplicación web». Pulsa **Crear** y, en la ventana que aparece, **Descargar JSON**. Se
+llama `client_secret_….json`. Hazlo en ese momento: es posible que después no puedas volver
+a obtenerlo y tengas que crear otro cliente en el mismo proyecto.
+
+**7. Conecta** desde la [terminal](#desde-la-terminal) o la
+[aplicación](#desde-la-aplicación-de-escritorio). En el navegador, elige la cuenta
+autorizada. Si aparece «Google no ha verificado esta aplicación», pulsa **Continuar**, o
+**Configuración avanzada > Ir a SecureVault**: la aplicación es la que acabas de crear tú.
+
+### Cuidar el archivo JSON
+
+- **Usa el mismo en todos tus equipos.** Con un cliente de otro proyecto, Google no
+  muestra las copias que ya habías subido.
+- Guárdalo en un lugar seguro. SecureVault conserva los datos en el almacén de claves del
+  sistema, así que no necesita el archivo después de conectar.
+- No lo subas a un repositorio ni lo compartas. No da acceso a tu Drive por sí solo, pero
+  permite hacerse pasar por tu aplicación.
+
+### Si algo falla
+
+| Qué aparece | Qué hacer |
+|---|---|
+| `Error 403: access_denied` en el navegador | Añade en **Usuarios de prueba** la misma cuenta con la que entras |
+| Google rechaza la verificación | No la necesitas. Vuelve al modo de prueba y añade tu cuenta |
+| «el archivo no es de un cliente de tipo «App de escritorio»» | Crea el cliente con ese tipo y descarga su JSON |
+| «inicio de sesión rechazado por Google (invalid_client)» | El cliente se eliminó o cambió: descarga un JSON nuevo del mismo proyecto |
+| «no se concedió el permiso para guardar archivos» | Conecta de nuevo y deja marcada la casilla de Drive |
+| Google indica que Drive API no está habilitada | Repite el paso 2, espera unos minutos y conecta de nuevo |
+| «la sesión caducó o se revocó» | Conecta de nuevo. Si ocurre cada 7 días, estás en modo de prueba |
+| No aparecen copias que ya habías subido | Conecta con la misma cuenta y el mismo proyecto de Google |
 
 ## Desde la terminal
 
