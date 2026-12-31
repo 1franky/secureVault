@@ -32,6 +32,8 @@ jobs:
           if [ -n "$files" ]; then echo "Sin formato: $files"; exit 1; fi
       - run: go mod tidy -diff
       - run: go vet ./...
+      - name: Vulnerabilidades conocidas
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   test:
     name: test (${{ matrix.os }})
@@ -51,3 +53,8 @@ jobs:
           cache: false
       - run: go build ./...
       - run: go test -race ./...
+      - name: Fuzzing breve
+        if: runner.os == 'Linux'
+        run: |
+          go test -run '^$' -fuzz FuzzParseManifest -fuzztime 20s ./internal/vault
+          go test -run '^$' -fuzz FuzzDecrypt -fuzztime 20s ./internal/crypto

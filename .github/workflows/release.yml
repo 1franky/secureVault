@@ -1,0 +1,197 @@
+name: Release
+
+# Con una etiqueta vX.Y.Z prepara una versión en borrador. En los pull requests que
+# cambian el empaquetado hace lo mismo, sin publicar nada.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["packaging/**", ".github/workflows/release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        run: |
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=${GITHUB_REF_NAME#v}
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "La etiqueta no está en main"; exit 1; }
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build (${{ matrix.target }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux, os: ubuntu-24.04 }
+          - { target: macos, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Dependencias de Linux
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev nsis
+      - name: Compilar dos veces y comparar
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: packaging/reproducible.sh "$VERSION" dist ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  install:
+    name: install (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Instalar y abrir en Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ./dist/SecureVault_*_linux_amd64.deb
+          xvfb-run -a securevault-desktop & pid=$!
+          sleep 10; kill -0 $pid; kill $pid
+          echo "SV=/usr/bin/securevault" >> "$GITHUB_ENV"
+      - name: Instalar y abrir en macOS
+        if: runner.os == 'macOS'
+        run: |
+          mkdir app && ditto -x -k dist/SecureVault_*_macos_universal.zip app
+          codesign --verify --strict --verbose app/SecureVault.app
+          lipo app/SecureVault.app/Contents/MacOS/SecureVault -verify_arch arm64 x86_64
+          app/SecureVault.app/Contents/MacOS/SecureVault & pid=$!
+          sleep 10; kill -0 $pid; kill $pid
+          tar -xzf dist/securevault_*_macos_arm64.tar.gz
+          echo "SV=$(echo securevault_*_macos_arm64)/securevault" >> "$GITHUB_ENV"
+      - name: Instalar, abrir y desinstalar en Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Start-Process -Wait (Get-Item dist/SecureVault_*_instalador.exe) -ArgumentList "/S"
+          $dir = "$env:LOCALAPPDATA\Programs\SecureVault"
+          $app = Start-Process -PassThru "$dir\SecureVault.exe"
+          Start-Sleep 10
+          if ($app.HasExited) { throw "La aplicación se cerró con código $($app.ExitCode)" }
+          Stop-Process $app; $app.WaitForExit()
+          Start-Process -Wait "$dir\Desinstalar.exe" -ArgumentList "/S"
+          Start-Sleep 5
+          if (Test-Path "$dir\SecureVault.exe") { throw "No se desinstaló" }
+          Expand-Archive (Get-Item dist/securevault_*_windows_amd64.zip) .
+          "SV=$((Get-Item securevault_*_windows_amd64).Name)/securevault.exe" >> $env:GITHUB_ENV
+      - run: '"$SV" version'
+      - run: packaging/recovery.sh create "$SV" "datos-$RUNNER_OS.tar"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: datos-${{ runner.os }}
+          path: datos-*.tar
+          if-no-files-found: error
+
+  recovery:
+    name: recovery (${{ matrix.os }})
+    needs: install
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, cli: linux_amd64 }
+          - { os: macos-latest, cli: macos_arm64 }
+          - { os: windows-latest, cli: windows_amd64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Recuperar lo cifrado en los tres sistemas
+        env:
+          CLI: ${{ matrix.cli }}
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then unzip -q dist/securevault_*_"$CLI".zip; else tar -xzf dist/securevault_*_"$CLI".tar.gz; fi
+          packaging/recovery.sh check securevault_*_"$CLI"/securevault* dist/datos-Linux.tar dist/datos-macOS.tar dist/datos-Windows.tar
+
+  publish:
+    needs: [version, recovery]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - run: sha256sum -- * | tee SHA256SUMS.txt
+        working-directory: dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Crear borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" dist/* --draft --verify-tag --title "SecureVault $VERSION" --notes "Los archivos no tienen firma de Apple ni de Microsoft. Consulta cómo comprobarlos y abrirlos en docs/instalacion.md.
+
+          Guarda siempre un respaldo de tus identidades: sin ellas ni la contraseña, los datos no se pueden recuperar."

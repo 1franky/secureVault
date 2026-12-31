@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SecureVault
+Comment=Cifra archivos y carpetas en tu equipo
+Exec=securevault-desktop
+Icon=securevault
+Terminal=false
+Categories=Utility;Security;
