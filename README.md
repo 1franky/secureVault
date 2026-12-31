@@ -19,8 +19,7 @@ Herramienta local-first para cifrar archivos y carpetas en Windows, macOS y Linu
 Descarga el archivo de tu sistema de la
 [página de versiones](https://github.com/1franky/secureVault/releases) y sigue
 [docs/instalacion.md](docs/instalacion.md). No llevan firma de Apple ni de Microsoft: la
-guía explica cómo comprobarlos y abrirlos. Si aún no hay versiones publicadas, compila
-desde el código.
+guía explica cómo comprobarlos y abrirlos.
 
 ## Inicio rápido
 
