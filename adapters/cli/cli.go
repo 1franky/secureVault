@@ -41,6 +41,7 @@ func Run(ctx context.Context, version string, args []string, in io.Reader, out, 
 	root.AddCommand(
 		a.versionCommand(version), a.doctorCommand(), a.keyCommand(), a.vaultCommand(),
 		a.encryptCommand(), a.decryptCommand(), a.verifyCommand(),
+		a.cloudCommand(),
 	)
 	root.SetArgs(args)
 	root.SetOut(out)

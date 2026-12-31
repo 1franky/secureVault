@@ -4,6 +4,7 @@
 /dist/
 /build/
 node_modules/
+/desktop/frontend/dist/
 *.test
 *.out
 *.db
@@ -15,3 +16,4 @@ node_modules/
 *.key
 *.pem
 *.p12
+*.syso

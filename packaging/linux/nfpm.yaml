@@ -1,0 +1,32 @@
+name: securevault
+arch: amd64
+platform: linux
+version: ${VERSION}
+version_schema: none
+maintainer: 1franky <91282553+1franky@users.noreply.github.com>
+description: |
+  Cifra archivos y carpetas en tu equipo.
+  Incluye la aplicación de escritorio y el comando securevault.
+homepage: https://github.com/1franky/secureVault
+license: Todos los derechos reservados
+depends: [libc6, libgtk-4-1, libwebkitgtk-6.0-4]
+recommends: [gnome-keyring]
+contents:
+  - src: ${SOURCE}/securevault-desktop
+    dst: /usr/bin/securevault-desktop
+    expand: true
+    file_info: { mode: 0755 }
+  - src: ${SOURCE}/securevault
+    dst: /usr/bin/securevault
+    expand: true
+    file_info: { mode: 0755 }
+  - src: ${SOURCE}/LICENCIAS-DE-TERCEROS.txt
+    dst: /usr/share/doc/securevault/LICENCIAS-DE-TERCEROS.txt
+    expand: true
+    file_info: { mode: 0644 }
+  - src: packaging/linux/securevault.desktop
+    dst: /usr/share/applications/securevault.desktop
+    file_info: { mode: 0644 }
+  - src: packaging/icons/appicon.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/securevault.svg
+    file_info: { mode: 0644 }

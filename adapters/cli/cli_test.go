@@ -13,6 +13,8 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/1franky/secureVault/internal/cloud"
+	"github.com/1franky/secureVault/internal/cloud/cloudtest"
 	"github.com/1franky/secureVault/internal/crypto"
 	"github.com/1franky/secureVault/internal/domain"
 )
@@ -332,5 +334,53 @@ func TestSize(t *testing.T) {
 		if got := size(n); got != want {
 			t.Errorf("size(%d) = %q, se esperaba %q", n, got, want)
 		}
+	}
+}
+
+func TestCloudCommands(t *testing.T) {
+	keyring.MockInit()
+	s := cloudtest.New()
+	defer s.Close()
+	cloud.UseServerInTests(s.URL)
+	openBrowser = cloudtest.Browse
+	defer func() { openBrowser = cloud.OpenBrowser }()
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("cliente.json", []byte(cloudtest.ClientFile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ok(t, []string{pass1}, "vault", "create", "Fotos", "--mode", "password")
+
+	if r := run(t, nil, "cloud", "login"); r.exit != 2 {
+		t.Errorf("sin credenciales: código = %d", r.exit)
+	}
+	if r := run(t, nil, "cloud", "upload", "Fotos.svault"); r.exit != 3 {
+		t.Errorf("sin sesión: código = %d", r.exit)
+	}
+	ok(t, nil, "cloud", "login", "--client", "cliente.json")
+	if r := ok(t, nil, "cloud", "status"); !strings.Contains(r.out, cloudtest.Email) || strings.Contains(r.out, "token") {
+		t.Errorf("estado = %q", r.out)
+	}
+	if r := ok(t, nil, "key", "list", "--json"); strings.Contains(r.out, "google") {
+		t.Errorf("la sesión aparece como identidad: %s", r.out)
+	}
+	ok(t, nil, "cloud", "upload", "Fotos.svault")
+	if r := run(t, nil, "cloud", "upload", "Fotos.svault"); r.exit != 5 {
+		t.Errorf("copia existente: código = %d", r.exit)
+	}
+	ok(t, nil, "cloud", "upload", "Fotos.svault", "--replace")
+	if r := ok(t, nil, "cloud", "list"); strings.Count(r.out, "Fotos.svault") != 1 {
+		t.Errorf("lista = %q", r.out)
+	}
+	if r := run(t, nil, "cloud", "download", "Fotos"); r.exit != 5 {
+		t.Errorf("destino existente: código = %d", r.exit)
+	}
+	if r := run(t, nil, "cloud", "download", "Otro"); r.exit != 7 {
+		t.Errorf("inexistente: código = %d", r.exit)
+	}
+	ok(t, nil, "cloud", "download", "Fotos", "-o", "copia.svault")
+	ok(t, []string{pass1}, "verify", "copia.svault")
+	ok(t, nil, "cloud", "logout")
+	if r := run(t, nil, "cloud", "list"); r.exit != 3 {
+		t.Errorf("tras cerrar sesión: código = %d", r.exit)
 	}
 }

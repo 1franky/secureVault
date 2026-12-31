@@ -5,12 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/1franky/secureVault/internal/domain"
+	"github.com/1franky/secureVault/internal/application"
 	"github.com/1franky/secureVault/internal/files"
 )
 
@@ -19,29 +18,30 @@ type usageError struct{ msg string }
 
 func (e usageError) Error() string { return e.msg }
 
-// exitCodes asocia cada error con su código de salida y su identificador JSON.
-// Forman parte de la interfaz pública: están documentados en docs/cli.md.
-var exitCodes = []struct {
-	err  error
-	exit int
-	code string
-}{
-	{context.Canceled, 130, "canceled"},
-	{domain.ErrEmptyPassword, 2, "empty_password"},
-	{domain.ErrWeakPassword, 2, "weak_password"},
-	{domain.ErrInvalidMode, 2, "invalid_mode"},
-	{domain.ErrInvalidCredential, 3, "invalid_credential"},
-	{domain.ErrCredentialMismatch, 3, "credential_mismatch"},
-	{domain.ErrKeyNotFound, 3, "key_not_found"},
-	{domain.ErrCorrupted, 4, "corrupted"},
-	{domain.ErrUnsupportedVersion, 4, "unsupported_version"},
-	{domain.ErrDestinationExists, 5, "destination_exists"},
-	{domain.ErrEntryExists, 5, "entry_exists"},
-	{domain.ErrKeyExists, 5, "key_exists"},
-	{domain.ErrVaultBusy, 6, "vault_busy"},
-	{domain.ErrNotVault, 7, "not_vault"},
-	{domain.ErrEntryNotFound, 7, "entry_not_found"},
-	{fs.ErrNotExist, 7, "not_found"},
+// exitCodes asocia cada identificador de error con su código de salida; los que no
+// figuran devuelven 1. Forman parte de la interfaz pública: véase docs/cli.md.
+var exitCodes = map[string]int{
+	"empty_password":      2,
+	"weak_password":       2,
+	"invalid_mode":        2,
+	"invalid_credential":  3,
+	"credential_mismatch": 3,
+	"key_not_found":       3,
+	"corrupted":           4,
+	"unsupported_version": 4,
+	"destination_exists":  5,
+	"entry_exists":        5,
+	"key_exists":          5,
+	"vault_busy":          6,
+	"not_vault":           7,
+	"entry_not_found":     7,
+	"not_found":           7,
+	"cloud_client":        2,
+	"cloud_login":         3,
+	"cloud_not_found":     7,
+	"cloud_full":          8,
+	"cloud_unavailable":   8,
+	"canceled":            130,
 }
 
 func classify(err error) (exit int, code string) {
@@ -49,12 +49,11 @@ func classify(err error) (exit int, code string) {
 	if errors.As(err, &usage) {
 		return 2, "usage"
 	}
-	for _, c := range exitCodes {
-		if errors.Is(err, c.err) {
-			return c.exit, c.code
-		}
+	code = application.ErrorCode(err)
+	if exit, ok := exitCodes[code]; ok {
+		return exit, code
 	}
-	return 1, "error"
+	return 1, code
 }
 
 // fail muestra el error y devuelve el código de salida.

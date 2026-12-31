@@ -141,6 +141,15 @@ func writeKey(ctx context.Context, dir, name string, data []byte, overwrite bool
 // contiene.
 func (v *Vault) Entries() []Entry { return slices.Clone(v.manifest.Entries) }
 
+// Size devuelve el tamaño total de los archivos sin cifrar.
+func (v *Vault) Size() int64 {
+	var total int64
+	for _, e := range v.manifest.Entries {
+		total += e.Size
+	}
+	return total
+}
+
 // IsVault indica si dir parece un Vault.
 func IsVault(dir string) bool {
 	info, err := os.Stat(filepath.Join(dir, manifestName))

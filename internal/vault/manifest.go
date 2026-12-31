@@ -102,19 +102,23 @@ func readManifest(dir string, key *crypto.Identity) (*manifest, error) {
 		}
 		return nil, fmt.Errorf("leer manifiesto: %w", err)
 	}
+	return parseManifest(buf.Bytes())
+}
 
+// parseManifest interpreta un manifiesto ya descifrado.
+func parseManifest(data []byte) (*manifest, error) {
 	// La versión se comprueba antes de interpretar el resto.
 	var header struct {
 		Version int `json:"version"`
 	}
-	if err := json.Unmarshal(buf.Bytes(), &header); err != nil {
+	if err := json.Unmarshal(data, &header); err != nil {
 		return nil, fmt.Errorf("manifiesto: %w: %w", domain.ErrCorrupted, err)
 	}
 	if header.Version != formatVersion {
 		return nil, fmt.Errorf("manifiesto versión %d: %w", header.Version, domain.ErrUnsupportedVersion)
 	}
 	var m manifest
-	dec := json.NewDecoder(buf)
+	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields() // Al reescribir el manifiesto se perderían.
 	if err := dec.Decode(&m); err != nil {
 		return nil, fmt.Errorf("manifiesto: %w: %w", domain.ErrCorrupted, err)
