@@ -72,6 +72,11 @@ async function openVault() {
   await click("Abrir v.svault");
   await click("Abrir");
   await screen.findByRole("heading", { name: "v.svault" });
+  // La vista empieza a escuchar los archivos soltados después de mostrarse.
+  await waitFor(() => {
+    expect(mocks.handlers["files-dropped"].length).toBe(2);
+    expect(document.querySelector("dialog[open]")).toBeNull();
+  });
 }
 
 test("cifra un archivo arrastrado e informa de lo omitido", async () => {
