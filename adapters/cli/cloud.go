@@ -23,6 +23,7 @@ func (a *app) cloudCommand() *cobra.Command {
 	cmd.AddCommand(
 		a.cloudLoginCommand(), a.cloudLogoutCommand(), a.cloudStatusCommand(),
 		a.cloudListCommand(), a.cloudUploadCommand(), a.cloudDownloadCommand(), a.cloudFoldersCommand(),
+		a.cloudAutoCommand(),
 	)
 	return cmd
 }

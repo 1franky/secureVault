@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Events } from "@wailsio/runtime";
 import type { CancellablePromise } from "@wailsio/runtime";
 import { Service, errorCode, errorText, formatSize } from "./api";
-import type { PathInfo, Progress, Status } from "./api";
+import type { AutoCopy, PathInfo, Progress, Status } from "./api";
 import { Button, Context, Icon, Modal } from "./ui";
 import type { AppContext, Notice } from "./ui";
 import { Cloud } from "./views/Cloud";
@@ -36,6 +36,7 @@ export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
   // Elemento con el que se abre una vista; cambia aunque se elija la misma ruta.
   const [target, setTarget] = useState<{ item: PathInfo; id: number } | null>(null);
+  const [autoCopies, setAutoCopies] = useState<AutoCopy[]>([]);
   const busy = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -83,7 +84,17 @@ export default function App() {
     [go],
   );
 
+  const refreshAutoCopies = useCallback(async () => {
+    try {
+      setAutoCopies((await Service.AutoCopies()) ?? []);
+    } catch (e) {
+      setNotice({ kind: "error", text: errorText(e) });
+    }
+  }, []);
+
   useEffect(() => void refresh(), [refresh]);
+  useEffect(() => void refreshAutoCopies(), [refreshAutoCopies]);
+  useEffect(() => Events.On("auto-copy", () => void refreshAutoCopies()), [refreshAutoCopies]);
   useEffect(() => Events.On("progress", (e) => setProgress(e.data)), []);
   useEffect(
     () =>
@@ -109,6 +120,7 @@ export default function App() {
   if (!status) return <main className="content">{notice && <p role="alert">{notice.text}</p>}</main>;
 
   const key = target?.id ?? 0;
+  const copyProblem = autoCopies.some((c) => c.state === "error" || c.state === "conflict");
   return (
     <Context value={context}>
       <nav className="sidebar" aria-label="Secciones">
@@ -118,6 +130,7 @@ export default function App() {
         {nav.map(([id, label, icon]) => (
           <button key={id} type="button" aria-current={view === id ? "page" : undefined} onClick={() => go(id)}>
             <Icon name={icon} /> {label}
+            {id === "cloud" && copyProblem && <span className="badge" role="img" aria-label="Hay copias automáticas sin hacer">!</span>}
           </button>
         ))}
         <span className="version">Versión {status.version}</span>
@@ -133,7 +146,7 @@ export default function App() {
         {view === "encrypt" && <Encrypt key={key} initial={target?.item} openVault={(item) => go("vaults", item)} />}
         {view === "decrypt" && <Decrypt key={key} initial={target?.item} openVault={(item) => go("vaults", item)} />}
         {view === "vaults" && <Vaults key={key} initial={target?.item} />}
-        {view === "cloud" && <Cloud openVaults={() => go("vaults")} />}
+        {view === "cloud" && <Cloud autoCopies={autoCopies} openVaults={() => go("vaults")} />}
         {view === "keys" && <Keys keyringError={status.keyringError} />}
       </main>
       {operation && (

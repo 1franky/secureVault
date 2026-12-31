@@ -8,6 +8,7 @@ export {
 
 export type {
     AddResult,
+    AutoCopy,
     CloudFolders,
     CloudPlace,
     CloudStatus,

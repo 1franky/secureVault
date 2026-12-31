@@ -104,6 +104,12 @@ securevault cloud logout                             # Cierra la sesión en este
 securevault cloud folders
 securevault cloud upload MisFotos.svault --folder CARPETA
 securevault cloud download MisFotos --folder CARPETA -o copia2.svault
+
+# Copia automática; sin --folder, en Google Drive
+securevault cloud auto enable MisFotos.svault --folder CARPETA
+securevault cloud auto list
+securevault cloud auto run                           # Pone al día todas las copias
+securevault cloud auto disable MisFotos.svault --folder CARPETA
 ```
 
 ### Diagnóstico
@@ -137,7 +143,7 @@ CLI:
 | **Cifrar** | Cifra con identidad, contraseña o ambas |
 | **Descifrar** | Recupera o verifica un archivo `.sv` |
 | **Mis Vaults** | Crea y abre Vaults; añade, quita, restaura y verifica su contenido |
-| **Nube** | Guarda y recupera copias en iCloud Drive, Proton Drive, otra carpeta o Google Drive |
+| **Nube** | Guarda y recupera copias en iCloud Drive, Proton Drive, otra carpeta o Google Drive, a mano o automáticamente |
 | **Identidades** | Crea, respalda e importa identidades |
 
 Para empezar, crea una identidad en **Identidades**, guarda su respaldo fuera del equipo

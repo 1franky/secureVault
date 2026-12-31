@@ -187,3 +187,38 @@ func TestExistingCopy(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+// TestInterrupted simula un corte cuando la copia ya había llegado al destino, seguido de
+// otro cambio en el Vault: no es un conflicto.
+func TestInterrupted(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "Fotos.svault")
+	if _, err := vault.Create(t.Context(), dir, domain.ModePassword, nil, password); err != nil {
+		t.Fatal(err)
+	}
+	m := New(t.TempDir())
+	k, err := NewKey(dir, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Enable(k); err != nil {
+		t.Fatal(err)
+	}
+	run(t, m, k, false, true)
+	add(t, dir, "a.txt")
+	pending, err := vault.Fingerprint(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.update(k, func(j *Job) { j.Pending = pending }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cloud.Folder(k.Folder).Refresh(t.Context(), dir); err != nil {
+		t.Fatal(err)
+	}
+	add(t, dir, "b.txt")
+	run(t, m, k, false, true)
+	run(t, m, k, true, false)
+	if n := recovered(t, k); n != 2 {
+		t.Fatalf("archivos = %d", n)
+	}
+}

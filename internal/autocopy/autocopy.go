@@ -33,6 +33,9 @@ type Job struct {
 	// Synced es la huella del Vault en la última copia, y Time su fecha.
 	Synced string    `json:"synced"`
 	Time   time.Time `json:"time"`
+	// Pending es la huella de una copia empezada que no consta como terminada. Permite
+	// reconocerla como propia si se interrumpió después de llegar al destino.
+	Pending string `json:"pending,omitempty"`
 }
 
 // Manager guarda la configuración en un archivo, que comparten la aplicación y los
@@ -143,7 +146,7 @@ func (m *Manager) Run(ctx context.Context, k Key, check bool) (copied bool, err 
 	if err != nil {
 		return false, err
 	}
-	if !check && local == job.Synced {
+	if !check && local == job.Synced && job.Pending == "" {
 		return false, nil
 	}
 	store, err := cloud.Open(ctx, k.Folder)
@@ -155,10 +158,14 @@ func (m *Manager) Run(ctx context.Context, k Key, check bool) (copied bool, err 
 	if err != nil {
 		return false, err
 	}
-	if state.Exists && state.Fingerprint != local && (job.Synced == "" || state.Fingerprint != job.Synced) {
+	own := state.Fingerprint != "" && (state.Fingerprint == job.Synced || state.Fingerprint == job.Pending)
+	if state.Exists && state.Fingerprint != local && !own {
 		return false, fmt.Errorf("%s: %w", name, domain.ErrCopyConflict)
 	}
 	if !state.Complete || state.Fingerprint != local {
+		if err := m.update(k, func(j *Job) { j.Synced, j.Pending = state.Fingerprint, local }); err != nil {
+			return false, err
+		}
 		if state.Exists {
 			_, err = store.Refresh(ctx, k.Vault)
 		} else {
@@ -174,13 +181,19 @@ func (m *Manager) Run(ctx context.Context, k Key, check bool) (copied bool, err 
 		}
 		copied = true
 	}
-	if !copied && local == job.Synced {
+	if !copied && local == job.Synced && job.Pending == "" {
 		return false, nil
 	}
-	return copied, m.change(func(jobs []Job) []Job {
+	return copied, m.update(k, func(j *Job) {
+		j.Synced, j.Pending, j.Time = state.Fingerprint, "", time.Now().UTC().Truncate(time.Second)
+	})
+}
+
+func (m *Manager) update(k Key, fn func(*Job)) error {
+	return m.change(func(jobs []Job) []Job {
 		for i := range jobs {
 			if jobs[i].Key == k {
-				jobs[i].Synced, jobs[i].Time = state.Fingerprint, time.Now().UTC().Truncate(time.Second)
+				fn(&jobs[i])
 			}
 		}
 		return jobs

@@ -25,6 +25,10 @@ Cada comando admite `--help`.
 | `cloud list [--folder CARPETA]` | Muestra las copias guardadas |
 | `cloud upload VAULT [--folder CARPETA] [--replace]` | Guarda una copia de un Vault |
 | `cloud download NOMBRE [--folder CARPETA] [-o DESTINO]` | Recupera una copia |
+| `cloud auto enable VAULT [--folder CARPETA]` | Activa la copia automática de un Vault |
+| `cloud auto disable VAULT [--folder CARPETA]` | La desactiva y conserva lo ya copiado |
+| `cloud auto list` | Muestra las copias automáticas y su última fecha |
+| `cloud auto run` | Pone al día todas las copias automáticas |
 | `doctor [CARPETA]` | Revisa el almacén de claves y busca temporales |
 | `version` | Muestra la versión |
 
@@ -68,6 +72,11 @@ Los comandos `cloud` guardan copias de Vaults ya cifrados en Google Drive o, con
 `--folder`, en una carpeta sincronizada por iCloud, Proton u otro servicio. La
 configuración inicial, los límites y qué puede ver Google están en [nube.md](nube.md).
 
+`cloud auto run` sirve para programarlo en el sistema: no pide contraseñas, continúa con
+las demás copias si una falla y termina con un código distinto de 0 si alguna no se hizo.
+Con `--json`, cada copia indica `copied` y, si falló, `error`. Los comandos no copian nada
+por su cuenta; solo lo hacen `auto run` y la aplicación abierta.
+
 ## Automatización
 
 Con `--json`, el resultado se escribe en la salida estándar y los errores en la
@@ -81,7 +90,7 @@ los mensajes pueden cambiar.
 | 2 | Uso incorrecto, contraseña nueva o credenciales de Google no válidas |
 | 3 | Credencial incorrecta o no disponible, o sin sesión en la nube |
 | 4 | Datos dañados o formato no compatible |
-| 5 | El destino, elemento, identidad o copia en la nube ya existe |
+| 5 | El destino, elemento, identidad o copia en la nube ya existe, o la copia cambió desde otro sitio |
 | 6 | El Vault está en uso |
 | 7 | No se encontró la ruta, el Vault, el elemento o la copia |
 | 8 | Google Drive no responde o no tiene espacio, o la copia está incompleta |

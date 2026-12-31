@@ -41,6 +41,7 @@ type Service struct {
 	recent  *recentList
 	// folderFile guarda la carpeta de copias elegida.
 	folderFile string
+	copies     *copier
 	emit       func(event string, data any)
 
 	base     context.Context
@@ -61,6 +62,7 @@ func NewService(version, configDir string, emit func(event string, data any)) *S
 	return &Service{
 		version: version, recent: &recentList{path: filepath.Join(configDir, "recent.json")}, emit: emit,
 		folderFile: filepath.Join(configDir, "copies.json"),
+		copies:     newCopier(configDir, func() { emit(EventAutoCopy, nil) }),
 		base:       base, shutdown: shutdown,
 	}
 }
