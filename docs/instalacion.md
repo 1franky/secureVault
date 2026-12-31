@@ -1,8 +1,8 @@
 # Instalación
 
 Las versiones se descargan de la
-[página de versiones](https://github.com/1franky/secureVault/releases). Si todavía no hay
-ninguna publicada, [compila desde el código](escritorio.md#compilar).
+[página de versiones](https://github.com/1franky/secureVault/releases). También puedes
+[compilar desde el código](escritorio.md#compilar).
 
 | Sistema | Aplicación de escritorio | Solo comandos |
 |---|---|---|
