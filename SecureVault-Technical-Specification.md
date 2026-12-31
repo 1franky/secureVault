@@ -338,6 +338,9 @@ Límites que deben documentarse y no exagerarse en la interfaz:
 Un Vault agrupa objetos cifrados, un manifiesto cifrado y la clave de
 Vault protegida según el modo elegido (ver 3.2).
 
+El formato implementado se describe en
+[docs/formato-vault.md](docs/formato-vault.md).
+
 Ejemplo conceptual:
 
 ``` text

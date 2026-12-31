@@ -19,7 +19,7 @@ const (
 )
 
 func TestMain(m *testing.M) {
-	workFactor = 10
+	UseFastPasswordsInTests()
 	os.Exit(m.Run())
 }
 

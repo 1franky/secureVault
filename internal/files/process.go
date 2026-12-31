@@ -15,8 +15,8 @@ import (
 	"github.com/1franky/secureVault/internal/domain"
 )
 
-// tempPattern identifica los temporales, que se crean junto al destino.
-const tempPattern = ".securevault-*.tmp"
+// TempPattern identifica los temporales, que se crean junto al destino.
+const TempPattern = ".securevault-*.tmp"
 
 // Process aplica transform al contenido de src y publica el resultado en dst.
 //
@@ -32,11 +32,31 @@ func Process(ctx context.Context, src, dst string, overwrite bool, transform fun
 	}
 	defer func() { _ = in.Close() }()
 
-	if err := checkDestination(dst, before, overwrite); err != nil {
+	if info, err := os.Stat(dst); err == nil && os.SameFile(before, info) {
+		return fmt.Errorf("%s: %w", dst, domain.ErrSameFile)
+	}
+	return Write(ctx, dst, overwrite, func(w io.Writer) error {
+		if err := transform(w, ContextReader(ctx, in)); err != nil {
+			return err
+		}
+		after, err := in.Stat()
+		if err != nil {
+			return fmt.Errorf("comprobar origen: %w", err)
+		}
+		if after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
+			return fmt.Errorf("%s: %w", src, domain.ErrSourceChanged)
+		}
+		return nil
+	})
+}
+
+// Write publica en dst lo que escriba write, con las mismas garantías que Process.
+func Write(ctx context.Context, dst string, overwrite bool, write func(io.Writer) error) error {
+	if err := checkDestination(dst, overwrite); err != nil {
 		return err
 	}
 
-	tmp, err := os.CreateTemp(filepath.Dir(dst), tempPattern)
+	tmp, err := os.CreateTemp(filepath.Dir(dst), TempPattern)
 	if err != nil {
 		return fmt.Errorf("crear temporal: %w", err)
 	}
@@ -47,15 +67,8 @@ func Process(ctx context.Context, src, dst string, overwrite bool, transform fun
 		_ = os.Remove(tmp.Name())
 	}()
 
-	if err := transform(tmp, &contextReader{ctx, in}); err != nil {
+	if err := write(tmp); err != nil {
 		return err
-	}
-	after, err := in.Stat()
-	if err != nil {
-		return fmt.Errorf("comprobar origen: %w", err)
-	}
-	if after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
-		return fmt.Errorf("%s: %w", src, domain.ErrSourceChanged)
 	}
 	if err := tmp.Sync(); err != nil {
 		return fmt.Errorf("sincronizar temporal: %w", err)
@@ -95,10 +108,7 @@ func openSource(path string) (*os.File, fs.FileInfo, error) {
 
 // checkDestination descarta pronto los destinos no válidos, antes de procesar un
 // archivo grande. La garantía de no sobrescribir la da publish.
-func checkDestination(dst string, src fs.FileInfo, overwrite bool) error {
-	if info, err := os.Stat(dst); err == nil && os.SameFile(src, info) {
-		return fmt.Errorf("%s: %w", dst, domain.ErrSameFile)
-	}
+func checkDestination(dst string, overwrite bool) error {
 	info, err := os.Lstat(dst)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -110,6 +120,36 @@ func checkDestination(dst string, src fs.FileInfo, overwrite bool) error {
 	case !info.Mode().IsRegular():
 		return fmt.Errorf("%s: %w", dst, domain.ErrNotRegularFile)
 	}
+	return nil
+}
+
+// WriteDir publica en dst un directorio completo: build lo prepara en un
+// temporal y solo recibe su nombre definitivo si no hay errores. dst no debe
+// existir.
+func WriteDir(ctx context.Context, dst string, build func(dir string) error) error {
+	if err := checkDestination(dst, false); err != nil {
+		return err
+	}
+	tmp, err := os.MkdirTemp(filepath.Dir(dst), TempPattern)
+	if err != nil {
+		return fmt.Errorf("crear temporal: %w", err)
+	}
+	// Tras publicar ya no existe y RemoveAll no hace nada.
+	defer func() { _ = os.RemoveAll(tmp) }()
+
+	if err := build(tmp); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := checkDestination(dst, false); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		return fmt.Errorf("publicar directorio: %w", err)
+	}
+	syncDir(filepath.Dir(dst))
 	return nil
 }
 
@@ -164,6 +204,11 @@ func syncDir(dir string) {
 		_ = d.Sync()
 		_ = d.Close()
 	}
+}
+
+// ContextReader devuelve un lector que falla cuando se cancela ctx.
+func ContextReader(ctx context.Context, r io.Reader) io.Reader {
+	return &contextReader{ctx, r}
 }
 
 // contextReader detiene la lectura cuando se cancela el contexto.
