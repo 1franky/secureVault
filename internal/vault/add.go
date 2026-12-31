@@ -27,7 +27,10 @@ type AddReport struct {
 
 // Add cifra un archivo o una carpeta completa y lo añade al Vault con su nombre.
 // Se añade todo o nada: ante cualquier error, el Vault queda como estaba.
-func (v *Vault) Add(ctx context.Context, source string) (AddReport, error) {
+//
+// Si ya contiene un elemento con ese nombre devuelve ErrEntryExists, salvo que
+// replace sea true: entonces lo sustituye por completo.
+func (v *Vault) Add(ctx context.Context, source string, replace bool) (AddReport, error) {
 	abs, err := filepath.Abs(source)
 	if err != nil {
 		return AddReport{}, fmt.Errorf("origen: %w", err)
@@ -48,24 +51,24 @@ func (v *Vault) Add(ctx context.Context, source string) (AddReport, error) {
 
 	var report AddReport
 	err = v.update(func() error {
-		for _, e := range v.manifest.Entries {
-			if e.Path == name {
-				return fmt.Errorf("%q: %w", name, domain.ErrEntryExists)
-			}
+		kept, old := v.split(name)
+		if len(old) > 0 && !replace {
+			return fmt.Errorf("%q: %w", name, domain.ErrEntryExists)
 		}
 		a := adder{ctx: ctx, vault: v, root: root, name: name}
 		if err := a.run(); err != nil {
-			a.discard()
+			v.removeObjects(a.entries)
 			return err
 		}
 		next := *v.manifest
-		next.Entries = append(v.Entries(), a.entries...)
+		next.Entries = append(kept, a.entries...)
 		// Los objetos ya están en disco; este paso los hace visibles de una vez.
 		if err := writeManifest(ctx, v.dir, v.key, &next, true); err != nil {
-			a.discard()
+			v.removeObjects(a.entries)
 			return err
 		}
 		v.manifest = &next
+		v.removeObjects(old)
 		report = a.report
 		return nil
 	})
@@ -142,16 +145,6 @@ func (a *adder) addFile(src, entryPath string, info fs.FileInfo) error {
 	a.report.Files++
 	a.report.Bytes += e.Size
 	return nil
-}
-
-// discard elimina los objetos creados. Si alguno no se puede borrar, queda sin
-// referencia y no afecta al Vault.
-func (a *adder) discard() {
-	for _, e := range a.entries {
-		if !e.IsDir() {
-			_ = os.Remove(objectPath(a.vault.dir, e.Object))
-		}
-	}
 }
 
 type countingReader struct {

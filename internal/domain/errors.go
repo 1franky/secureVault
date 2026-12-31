@@ -38,6 +38,14 @@ var (
 	ErrUnsupportedVersion = errors.New("versión de formato no compatible")
 	// ErrEntryExists indica que el Vault ya contiene un elemento con ese nombre.
 	ErrEntryExists = errors.New("el Vault ya contiene ese elemento")
+	// ErrEntryNotFound indica que el Vault no contiene ese elemento.
+	ErrEntryNotFound = errors.New("el Vault no contiene ese elemento")
+	// ErrWeakPassword indica una contraseña nueva demasiado corta.
+	ErrWeakPassword = errors.New("la contraseña debe tener al menos 12 caracteres")
+	// ErrKeyExists indica que ya hay una identidad guardada con ese nombre.
+	ErrKeyExists = errors.New("ya existe una identidad con ese nombre")
+	// ErrKeyNotFound indica que no hay una identidad guardada con ese nombre.
+	ErrKeyNotFound = errors.New("no hay una identidad guardada con ese nombre")
 	// ErrVaultBusy indica que otra operación está modificando el Vault.
 	ErrVaultBusy = errors.New("el Vault está en uso por otra operación")
 	// ErrVaultInSource indica que se intentó guardar un Vault dentro de sí mismo.

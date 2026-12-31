@@ -253,3 +253,18 @@ func TestIdentityIsRedacted(t *testing.T) {
 		}
 	}
 }
+
+func TestIsPasswordProtected(t *testing.T) {
+	for i, m := range methods(t) {
+		var enc bytes.Buffer
+		if err := m.encrypt(&enc, strings.NewReader("x")); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := IsPasswordProtected(&enc); err != nil || got != (i == 1) {
+			t.Errorf("%s: resultado = %v, error = %v", m.name, got, err)
+		}
+	}
+	if _, err := IsPasswordProtected(strings.NewReader("otra cosa")); !errors.Is(err, domain.ErrCorrupted) {
+		t.Errorf("error = %v, se esperaba ErrCorrupted", err)
+	}
+}

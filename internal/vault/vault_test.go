@@ -118,7 +118,7 @@ func snapshot(t *testing.T, root string) map[string]node {
 
 func mustAdd(t *testing.T, v *Vault, source string) AddReport {
 	t.Helper()
-	r, err := v.Add(t.Context(), source)
+	r, err := v.Add(t.Context(), source, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,15 +265,15 @@ func TestAddFailureLeavesVaultIntact(t *testing.T) {
 	mustAdd(t, v, src)
 	entries, objects := v.Entries(), countObjects(t, v)
 
-	if _, err := v.Add(t.Context(), src); !errors.Is(err, domain.ErrEntryExists) {
+	if _, err := v.Add(t.Context(), src, false); !errors.Is(err, domain.ErrEntryExists) {
 		t.Errorf("repetido: error = %v", err)
 	}
-	if _, err := v.Add(t.Context(), filepath.Dir(v.dir)); !errors.Is(err, domain.ErrVaultInSource) {
+	if _, err := v.Add(t.Context(), filepath.Dir(v.dir), false); !errors.Is(err, domain.ErrVaultInSource) {
 		t.Errorf("carpeta con el Vault: error = %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := v.Add(ctx, newTreeNamed(t, "otra")); !errors.Is(err, context.Canceled) {
+	if _, err := v.Add(ctx, newTreeNamed(t, "otra"), false); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelado: error = %v", err)
 	}
 
@@ -282,7 +282,7 @@ func TestAddFailureLeavesVaultIntact(t *testing.T) {
 	if err := os.Rename(filepath.Join(v.dir, manifestName), backup); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := v.Add(t.Context(), newTreeNamed(t, "otra")); err == nil {
+	if _, err := v.Add(t.Context(), newTreeNamed(t, "otra"), false); err == nil {
 		t.Error("se añadió sin manifiesto")
 	}
 	if err := os.Rename(backup, filepath.Join(v.dir, manifestName)); err != nil {
@@ -295,6 +295,72 @@ func TestAddFailureLeavesVaultIntact(t *testing.T) {
 	}
 	if !reflect.DeepEqual(again.Entries(), entries) || countObjects(t, v) != objects {
 		t.Fatal("un fallo modificó el Vault")
+	}
+}
+
+func TestReplace(t *testing.T) {
+	v, id := newVault(t)
+	src := newTreeNamed(t, "datos")
+	mustAdd(t, v, src)
+	mustAdd(t, v, newTreeNamed(t, "datos-2")) // Comparte prefijo, no carpeta.
+	writeFile(t, filepath.Join(src, "x"), "nuevo")
+	writeFile(t, filepath.Join(src, "y"), "añadido")
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := v.Add(ctx, src, true); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelado: error = %v", err)
+	}
+	if r, err := v.Verify(t.Context()); err != nil || r.Files != 2 || r.Unreferenced != 0 {
+		t.Fatalf("tras cancelar: informe = %+v, error = %v", r, err)
+	}
+
+	if _, err := v.Add(t.Context(), src, true); err != nil {
+		t.Fatal(err)
+	}
+	v, err := OpenWithIdentity(v.dir, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(t.TempDir(), "salida")
+	if err := v.Restore(t.Context(), dst); err != nil {
+		t.Fatal(err)
+	}
+	got := snapshot(t, dst)
+	if got["datos/x"].Content != "nuevo" || got["datos/y"].Content != "añadido" || got["datos-2/x"].Content != "x" {
+		t.Fatalf("restaurado = %+v", got)
+	}
+	if n := countObjects(t, v); n != 3 {
+		t.Fatalf("hay %d objetos, se esperaban 3", n)
+	}
+}
+
+func TestRemove(t *testing.T) {
+	v, id := newVault(t)
+	src := newTree(t)
+	name := filepath.Base(src)
+	mustAdd(t, v, src)
+	if _, err := v.Remove(t.Context(), name+"/nada"); !errors.Is(err, domain.ErrEntryNotFound) {
+		t.Errorf("inexistente: error = %v", err)
+	}
+	if n, err := v.Remove(t.Context(), name+"/a.txt"); err != nil || n != 1 {
+		t.Fatalf("archivo: quitados = %d, error = %v", n, err)
+	}
+	if n, err := v.Remove(t.Context(), name+"/sub"); err != nil || n != 1 {
+		t.Fatalf("carpeta: quitados = %d, error = %v", n, err)
+	}
+	v, err := OpenWithIdentity(v.dir, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := v.Verify(t.Context()); err != nil || r.Files != 3 || len(r.Damaged) != 0 || r.Unreferenced != 0 {
+		t.Fatalf("informe = %+v, error = %v", r, err)
+	}
+	if _, err := v.Remove(t.Context(), name); err != nil {
+		t.Fatal(err)
+	}
+	if v, err = OpenWithIdentity(v.dir, id); err != nil || len(v.Entries()) != 0 || countObjects(t, v) != 0 {
+		t.Fatalf("el Vault no quedó vacío: error = %v", err)
 	}
 }
 
@@ -325,7 +391,7 @@ func TestBusy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := v.Add(t.Context(), newTreeNamed(t, "uno")); !errors.Is(err, domain.ErrVaultBusy) {
+	if _, err := v.Add(t.Context(), newTreeNamed(t, "uno"), false); !errors.Is(err, domain.ErrVaultBusy) {
 		t.Errorf("error = %v, se esperaba ErrVaultBusy", err)
 	}
 	unlock()

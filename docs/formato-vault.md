@@ -53,7 +53,7 @@ JSON en UTF-8, cifrado:
 | Carpetas y archivos vacíos | Se conservan |
 | Archivos duplicados | Se guardan por separado, sin deduplicar |
 | Archivo que cambia mientras se cifra | Falla toda la operación y el Vault queda como estaba |
-| Nombre ya existente en el Vault | Se rechaza; todavía no se puede reemplazar ni quitar un elemento |
+| Nombre ya existente en el Vault | Se rechaza, salvo que se pida reemplazarlo; entonces se vuelve a cifrar completo |
 | Destino de restauración | No debe existir; aparece solo si se recuperó todo |
 
 ## Compatibilidad
@@ -65,7 +65,7 @@ cambio del formato requiere aumentar la versión y definir su migración.
 ## Interrupciones
 
 Los objetos se escriben y sincronizan primero; después se reemplaza el
-manifiesto de una vez. Si el proceso se corta antes, el Vault conserva su estado
+manifiesto de una vez y, por último, se eliminan los objetos que sobran. Si el proceso se corta antes, el Vault conserva su estado
 anterior y quedan objetos sin referencia, que se pueden limpiar.
 
 La limpieza no debe ser automática: si un servicio de nube repone un manifiesto

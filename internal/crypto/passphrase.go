@@ -1,7 +1,9 @@
 package crypto
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"testing"
 
 	"filippo.io/age"
@@ -52,4 +54,18 @@ func passwordIdentity(password string) (*age.ScryptIdentity, error) {
 	}
 	i.SetMaxWorkFactor(maxWorkFactor)
 	return i, nil
+}
+
+// IsPasswordProtected indica si un archivo age se abre con contraseña. Solo lee
+// la cabecera.
+func IsPasswordProtected(src io.Reader) (bool, error) {
+	in := &trackedReader{r: src}
+	header, err := age.ExtractHeader(in)
+	if in.err != nil {
+		return false, fmt.Errorf("leer cabecera: %w", in.err)
+	}
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", domain.ErrCorrupted, err)
+	}
+	return bytes.Contains(header, []byte("\n-> scrypt ")), nil
 }

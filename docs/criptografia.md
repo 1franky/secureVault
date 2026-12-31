@@ -40,8 +40,9 @@ Se usa el modo de contraseña de age (Scrypt):
 - **Máximo aceptado 20**, cerca de 1 GiB, para que un archivo ajeno no pueda
   exigir más memoria.
 
-El motor solo rechaza contraseñas vacías. La interfaz que las solicite será
-responsable de exigir una longitud mínima.
+Las contraseñas nuevas deben tener al menos 12 caracteres
+(`domain.CheckNewPassword`). Al abrir datos existentes solo se rechazan las
+vacías.
 
 ## Errores
 
