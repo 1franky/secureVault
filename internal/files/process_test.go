@@ -262,3 +262,54 @@ func TestPublishReserved(t *testing.T) {
 	}
 	assertFiles(t, dir, "a-origen", "b-destino")
 }
+
+// TestOpenWaitsForContent simula un archivo que solo está en la nube: las primeras
+// lecturas indican el fin del archivo sin entregar nada.
+func TestOpenWaitsForContent(t *testing.T) {
+	original := readFirst
+	defer func() { readFirst = original }()
+	src, dst := filepath.Join(t.TempDir(), "a"), filepath.Join(t.TempDir(), "b")
+	if err := os.WriteFile(src, []byte("contenido"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	copyAll := func(w io.Writer, r io.Reader) error {
+		_, err := io.Copy(w, r)
+		return err
+	}
+
+	attempts := 0
+	readFirst = func(f *os.File) (int, error) {
+		if attempts++; attempts < 3 {
+			return 0, io.EOF
+		}
+		return original(f)
+	}
+	if err := Process(t.Context(), src, dst, false, copyAll); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(dst); err != nil || string(got) != "contenido" || attempts != 3 {
+		t.Fatalf("contenido = %q, intentos = %d, error = %v", got, attempts, err)
+	}
+
+	readFirst = func(*os.File) (int, error) { return 0, io.EOF }
+	if err := Process(t.Context(), src, dst+"2", false, copyAll); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("error = %v", err)
+	}
+	if _, err := os.Lstat(dst + "2"); err == nil {
+		t.Fatal("se publicó un resultado sin contenido")
+	}
+}
+
+func TestProcessShortRead(t *testing.T) {
+	src, dst := filepath.Join(t.TempDir(), "a"), filepath.Join(t.TempDir(), "b")
+	if err := os.WriteFile(src, []byte("contenido"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := Process(t.Context(), src, dst, false, func(w io.Writer, r io.Reader) error {
+		_, err := io.CopyN(w, r, 4)
+		return err
+	})
+	if !errors.Is(err, domain.ErrSourceChanged) {
+		t.Fatalf("error = %v", err)
+	}
+}

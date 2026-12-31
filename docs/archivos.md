@@ -34,3 +34,11 @@ El código está en `internal/files` y los casos de uso en `internal/application
   cifrar.
 - En sistemas de archivos sin enlaces duros, como exFAT, un corte justo al
   publicar puede dejar un archivo vacío con el nombre de destino.
+
+## Archivos que solo están en la nube
+
+iCloud Drive y otros servicios pueden dejar en el equipo solo el nombre y el tamaño de un
+archivo, y descargarlo al leerlo. En macOS, esa primera lectura puede indicar el fin del
+archivo sin entregar nada. Por eso `files.Open` comprueba que el contenido esté disponible
+y vuelve a abrir el archivo si hace falta, y `Process` exige haber leído exactamente su
+tamaño: nunca se cifra como vacío un archivo que no lo está.

@@ -92,7 +92,7 @@ func ReadBackup(path, password string) (*crypto.Identity, error) {
 	if !info.Mode().IsRegular() || info.Size() > maxBackupSize {
 		return nil, fmt.Errorf("%s no es un respaldo de identidad: %w", path, domain.ErrCorrupted)
 	}
-	f, err := os.Open(path)
+	f, err := files.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("abrir respaldo: %w", err)
 	}
