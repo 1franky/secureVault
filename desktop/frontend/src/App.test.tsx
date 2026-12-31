@@ -197,7 +197,7 @@ test("guarda copias en la carpeta de iCloud y avisa de lo que conserva", async (
   await click("Usar iCloud Drive");
   await screen.findByText("/icloud/SecureVault");
   expect(mocks.service.CloudVaults).toHaveBeenLastCalledWith("/icloud/SecureVault");
-  screen.getByText("Incompleta, o todavía se está sincronizando.");
+  await screen.findByText("Incompleta, o todavía se está sincronizando.");
   await click(/Guardar copia/);
   await click("Copiar v.svault");
   await screen.findByText(/se conserva como «v \(anterior\).svault»/);
