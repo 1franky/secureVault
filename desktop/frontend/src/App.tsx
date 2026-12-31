@@ -5,19 +5,21 @@ import { Service, errorCode, errorText, formatSize } from "./api";
 import type { PathInfo, Progress, Status } from "./api";
 import { Button, Context, Icon, Modal } from "./ui";
 import type { AppContext, Notice } from "./ui";
+import { Cloud } from "./views/Cloud";
 import { Decrypt } from "./views/Decrypt";
 import { Encrypt } from "./views/Encrypt";
 import { Home } from "./views/Home";
 import { Keys } from "./views/Keys";
 import { Vaults } from "./views/Vaults";
 
-export type View = "home" | "encrypt" | "decrypt" | "vaults" | "keys";
+export type View = "home" | "encrypt" | "decrypt" | "vaults" | "cloud" | "keys";
 
 const nav = [
   ["home", "Inicio", "home"],
   ["encrypt", "Cifrar", "lock"],
   ["decrypt", "Descifrar", "unlock"],
   ["vaults", "Mis Vaults", "folder"],
+  ["cloud", "Nube", "cloud"],
   ["keys", "Identidades", "key"],
 ] as const;
 
@@ -55,7 +57,7 @@ export default function App() {
       return { value: await promise };
     } catch (e) {
       const canceled = errorCode(e) === "canceled";
-      setNotice(canceled ? { kind: "ok", text: "Operación cancelada. No se guardó nada incompleto." } : { kind: "error", text: errorText(e) });
+      setNotice(canceled ? { kind: "ok", text: "Operación cancelada." } : { kind: "error", text: errorText(e) });
       return null;
     } finally {
       busy.current = false;
@@ -131,6 +133,7 @@ export default function App() {
         {view === "encrypt" && <Encrypt key={key} initial={target?.item} openVault={(item) => go("vaults", item)} />}
         {view === "decrypt" && <Decrypt key={key} initial={target?.item} openVault={(item) => go("vaults", item)} />}
         {view === "vaults" && <Vaults key={key} initial={target?.item} />}
+        {view === "cloud" && <Cloud openVaults={() => go("vaults")} />}
         {view === "keys" && <Keys keyringError={status.keyringError} />}
       </main>
       {operation && (

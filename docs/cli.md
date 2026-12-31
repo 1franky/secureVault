@@ -18,6 +18,12 @@ Cada comando admite `--help`.
 | `vault remove VAULT ELEMENTO` | Quita un elemento |
 | `vault password VAULT` | Cambia la contraseña |
 | `vault clean VAULT` | Elimina restos de operaciones interrumpidas |
+| `cloud login [--client ARCHIVO]` | Inicia sesión en Google Drive |
+| `cloud logout` | Cierra la sesión en este equipo |
+| `cloud status` | Muestra la cuenta conectada |
+| `cloud list` | Muestra las copias guardadas en la nube |
+| `cloud upload VAULT [--replace]` | Sube una copia de un Vault |
+| `cloud download NOMBRE [-o DESTINO]` | Descarga una copia |
 | `doctor [CARPETA]` | Revisa el almacén de claves y busca temporales |
 | `version` | Muestra la versión |
 
@@ -55,6 +61,11 @@ Nunca se aceptan como argumento. Se piden en la terminal o, con
 `--password-stdin`, se leen de la entrada estándar, una por línea y en el orden
 en que se pedirían. Las nuevas deben tener al menos 12 caracteres.
 
+## Nube
+
+Los comandos `cloud` guardan copias completas de Vaults ya cifrados en Google Drive. La
+configuración inicial, los límites y qué puede ver Google están en [nube.md](nube.md).
+
 ## Automatización
 
 Con `--json`, el resultado se escribe en la salida estándar y los errores en la
@@ -65,12 +76,13 @@ los mensajes pueden cambiar.
 |---|---|
 | 0 | Correcto |
 | 1 | Otro error |
-| 2 | Uso incorrecto o contraseña nueva no válida |
-| 3 | Credencial incorrecta o no disponible |
+| 2 | Uso incorrecto, contraseña nueva o credenciales de Google no válidas |
+| 3 | Credencial incorrecta o no disponible, o sin sesión en la nube |
 | 4 | Datos dañados o formato no compatible |
-| 5 | El destino, elemento o identidad ya existe |
+| 5 | El destino, elemento, identidad o copia en la nube ya existe |
 | 6 | El Vault está en uso |
-| 7 | No se encontró la ruta, el Vault o el elemento |
+| 7 | No se encontró la ruta, el Vault, el elemento o la copia |
+| 8 | Google Drive no responde o no tiene espacio |
 | 130 | Operación cancelada |
 
 Los comandos que eliminan datos piden confirmación; sin terminal requieren

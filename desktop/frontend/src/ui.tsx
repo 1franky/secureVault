@@ -25,6 +25,7 @@ const paths = {
   folder: "M3 6h6l2 2h10v11H3z",
   file: "M6 3h8l4 4v14H6zM14 3v4h4",
   key: "M12 9a4 4 0 108 0 4 4 0 00-8 0zM13.2 11.8L4 21M7 18l2.5 2.5",
+  cloud: "M7 18a4 4 0 01-.5-8A6 6 0 0118 9.5a4.2 4.2 0 01-.5 8.5z",
   plus: "M12 5v14M5 12h14",
   trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
   check: "M5 12l5 5 9-10",

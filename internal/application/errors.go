@@ -29,6 +29,11 @@ var errorCodes = []struct {
 	{domain.ErrVaultBusy, "vault_busy"},
 	{domain.ErrNotVault, "not_vault"},
 	{domain.ErrEntryNotFound, "entry_not_found"},
+	{domain.ErrCloudClient, "cloud_client"},
+	{domain.ErrCloudLogin, "cloud_login"},
+	{domain.ErrCloudNotFound, "cloud_not_found"},
+	{domain.ErrCloudFull, "cloud_full"},
+	{domain.ErrCloudUnavailable, "cloud_unavailable"},
 	{fs.ErrNotExist, "not_found"},
 }
 

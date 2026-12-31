@@ -8,6 +8,8 @@ export {
 
 export type {
     AddResult,
+    CloudStatus,
+    CloudVault,
     Credential,
     EncryptRequest,
     EncryptResult,

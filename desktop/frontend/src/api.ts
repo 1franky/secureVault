@@ -4,7 +4,7 @@ import type { VaultInfo } from "../bindings/github.com/1franky/secureVault/adapt
 
 export { Service };
 export type {
-  Credential, Identity, PathInfo, Progress, Status, VaultContents, VaultInfo,
+  CloudStatus, CloudVault, Credential, Identity, PathInfo, Progress, Status, VaultContents, VaultInfo,
 } from "../bindings/github.com/1franky/secureVault/adapters/desktop";
 
 export type Mode = "identity" | "password" | "both";
@@ -27,6 +27,11 @@ const messages: Record<string, string> = {
   key_exists: "Ya existe una identidad con ese nombre.",
   vault_busy: "Otro programa está usando este Vault.",
   not_vault: "Esa carpeta no es un Vault.",
+  cloud_client: "Hace falta un archivo de credenciales de Google de tipo «App de escritorio».",
+  cloud_login: "No hay una sesión válida en Google Drive. Inicia sesión de nuevo.",
+  cloud_not_found: "Esa copia ya no está completa en la nube.",
+  cloud_full: "No queda espacio en Google Drive.",
+  cloud_unavailable: "No se pudo conectar con Google Drive. Revisa la conexión y vuelve a intentarlo.",
   not_found: "No se encontró el archivo o la carpeta.",
 };
 

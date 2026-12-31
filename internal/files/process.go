@@ -214,10 +214,15 @@ func WithProgress(ctx context.Context, report func(n int)) context.Context {
 	return context.WithValue(ctx, progressKey{}, report)
 }
 
+// Progress devuelve la función indicada en WithProgress, o nil.
+func Progress(ctx context.Context) func(n int) {
+	report, _ := ctx.Value(progressKey{}).(func(int))
+	return report
+}
+
 // ContextReader devuelve un lector que falla cuando se cancela ctx.
 func ContextReader(ctx context.Context, r io.Reader) io.Reader {
-	report, _ := ctx.Value(progressKey{}).(func(int))
-	return &contextReader{ctx, r, report}
+	return &contextReader{ctx, r, Progress(ctx)}
 }
 
 type contextReader struct {
