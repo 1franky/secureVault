@@ -14,6 +14,25 @@ export interface AddResult {
 }
 
 /**
+ * CloudFolders describe dónde se pueden guardar copias sin usar Google Drive.
+ */
+export interface CloudFolders {
+    /**
+     * Vacío si aún no se eligió ninguna.
+     */
+    "selected": string;
+    "places": CloudPlace[] | null;
+}
+
+/**
+ * CloudPlace es una carpeta sincronizada que existe en este equipo.
+ */
+export interface CloudPlace {
+    "name": string;
+    "path": string;
+}
+
+/**
  * CloudStatus describe la conexión con Google Drive.
  */
 export interface CloudStatus {
@@ -26,7 +45,7 @@ export interface CloudStatus {
 }
 
 /**
- * CloudVault es una copia guardada en la nube.
+ * CloudVault es una copia guardada en Google Drive o en una carpeta.
  */
 export interface CloudVault {
     "name": string;

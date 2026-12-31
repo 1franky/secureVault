@@ -103,8 +103,10 @@ type UploadReport struct {
 	Name  string
 	Files int
 	Bytes int64
-	// Resumed cuenta los archivos que ya había subido un intento anterior.
+	// Resumed cuenta los archivos que ya estaban en la copia.
 	Resumed int
+	// Kept es el nombre con que se conserva una copia anterior que no se actualizó.
+	Kept string
 }
 
 // Upload sube el Vault de dir sin abrirlo. Si ya hay una copia con ese nombre,

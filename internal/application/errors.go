@@ -34,6 +34,7 @@ var errorCodes = []struct {
 	{domain.ErrCloudNotFound, "cloud_not_found"},
 	{domain.ErrCloudFull, "cloud_full"},
 	{domain.ErrCloudUnavailable, "cloud_unavailable"},
+	{domain.ErrCopyIncomplete, "copy_incomplete"},
 	{fs.ErrNotExist, "not_found"},
 }
 

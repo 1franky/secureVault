@@ -48,7 +48,9 @@ beforeEach(() => {
       { name: "w.svault", created: "2026-01-02T03:04:05Z", complete: false, files: 0, bytes: 0 },
     ]),
     CloudLogin: vi.fn(async () => {}),
-    CloudUpload: vi.fn(async () => {}),
+    CloudUpload: vi.fn(async () => ""),
+    CloudFolders: vi.fn(async () => ({ selected: "", places: [{ name: "iCloud Drive", path: "/icloud/SecureVault" }] })),
+    SetCloudFolder: vi.fn(async () => {}),
   });
 });
 afterEach(cleanup);
@@ -167,16 +169,34 @@ test("la primera conexión pide el archivo de credenciales", async () => {
   await click("Elegir archivo de credenciales");
   await screen.findByText(/a@example.com/);
   expect(mocks.service.CloudLogin).toHaveBeenCalledWith("/cliente.json");
-  expect(screen.queryByRole("button", { name: "Descargar w.svault" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Recuperar w.svault" })).toBeNull();
 });
 
 test("reemplazar una copia en la nube exige confirmación", async () => {
   mocks.service.CloudUpload.mockRejectedValueOnce(failure("destination_exists"));
   render(<App />);
   await click("Nube");
-  await click(/Subir Vault/);
-  await click("Subir v.svault");
+  await click(/Guardar copia/);
+  await click("Copiar v.svault");
   fireEvent.click(await screen.findByText("Reemplazar"));
   await screen.findByText("Copia guardada en Google Drive.");
-  expect(mocks.service.CloudUpload.mock.calls).toEqual([["/v.svault", false], ["/v.svault", true]]);
+  expect(mocks.service.CloudUpload.mock.calls).toEqual([["", "/v.svault", false], ["", "/v.svault", true]]);
+});
+
+test("guarda copias en la carpeta de iCloud y avisa de lo que conserva", async () => {
+  mocks.service.SetCloudFolder.mockImplementation(async (selected: string) => {
+    mocks.service.CloudFolders.mockResolvedValue({ selected, places: [] });
+  });
+  mocks.service.CloudUpload.mockResolvedValueOnce("v (anterior).svault");
+  render(<App />);
+  await click("Nube");
+  await click("iCloud, Proton u otra carpeta", "radio");
+  await click("Usar iCloud Drive");
+  await screen.findByText("/icloud/SecureVault");
+  expect(mocks.service.CloudVaults).toHaveBeenLastCalledWith("/icloud/SecureVault");
+  screen.getByText("Incompleta, o todavía se está sincronizando.");
+  await click(/Guardar copia/);
+  await click("Copiar v.svault");
+  await screen.findByText(/se conserva como «v \(anterior\).svault»/);
+  expect(mocks.service.CloudUpload).toHaveBeenCalledWith("/icloud/SecureVault", "/v.svault", false);
 });

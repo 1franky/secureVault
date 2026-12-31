@@ -51,8 +51,16 @@ export function CloseVault(): $CancellablePromise<void> {
  * CloudDownload recupera una copia en output, que no debe existir, y la añade a la
  * lista de recientes.
  */
-export function CloudDownload(name: string, output: string): $CancellablePromise<void> {
-    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudDownload", name, output);
+export function CloudDownload(folder: string, name: string, output: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudDownload", folder, name, output);
+}
+
+/**
+ * CloudFolders devuelve la carpeta de copias elegida y las de iCloud Drive y Proton
+ * Drive.
+ */
+export function CloudFolders(): $CancellablePromise<$models.CloudFolders> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudFolders");
 }
 
 /**
@@ -78,18 +86,18 @@ export function CloudStatus(): $CancellablePromise<$models.CloudStatus> {
 }
 
 /**
- * CloudUpload sube una copia del Vault de path, que no hace falta abrir. Con replace
- * sustituye la copia existente.
+ * CloudUpload guarda una copia del Vault de path, que no hace falta abrir. Con replace
+ * actualiza la existente; si había que conservarla aparte, devuelve su nuevo nombre.
  */
-export function CloudUpload(path: string, replace: boolean): $CancellablePromise<void> {
-    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudUpload", path, replace);
+export function CloudUpload(folder: string, path: string, replace: boolean): $CancellablePromise<string> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudUpload", folder, path, replace);
 }
 
 /**
- * CloudVaults devuelve las copias guardadas en la nube.
+ * CloudVaults devuelve las copias de folder, o las de Google Drive si está vacío.
  */
-export function CloudVaults(): $CancellablePromise<$models.CloudVault[] | null> {
-    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudVaults");
+export function CloudVaults(folder: string): $CancellablePromise<$models.CloudVault[] | null> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudVaults", folder);
 }
 
 /**
@@ -174,6 +182,13 @@ export function RemoveFromVault(entry: string): $CancellablePromise<$models.Vaul
  */
 export function RestoreVault(output: string): $CancellablePromise<void> {
     return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.RestoreVault", output);
+}
+
+/**
+ * SetCloudFolder recuerda la carpeta de copias. No la crea ni mueve nada.
+ */
+export function SetCloudFolder(path: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.SetCloudFolder", path);
 }
 
 /**

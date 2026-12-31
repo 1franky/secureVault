@@ -2,10 +2,14 @@ package desktop
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/1franky/secureVault/internal/cloud"
+	"github.com/1franky/secureVault/internal/files"
 	"github.com/1franky/secureVault/internal/vault"
 )
 
@@ -44,7 +48,47 @@ func (s *Service) CloudLogin(ctx context.Context, clientPath string) error {
 // CloudLogout cierra la sesión en este equipo.
 func (s *Service) CloudLogout() error { return cloud.Logout() }
 
-// CloudVault es una copia guardada en la nube.
+// CloudPlace es una carpeta sincronizada que existe en este equipo.
+type CloudPlace struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+}
+
+// CloudFolders describe dónde se pueden guardar copias sin usar Google Drive.
+type CloudFolders struct {
+	Selected string       `json:"selected"` // Vacío si aún no se eligió ninguna.
+	Places   []CloudPlace `json:"places"`
+}
+
+// CloudFolders devuelve la carpeta de copias elegida y las de iCloud Drive y Proton
+// Drive.
+func (s *Service) CloudFolders() CloudFolders {
+	f := CloudFolders{Places: []CloudPlace{}}
+	if data, err := os.ReadFile(s.folderFile); err == nil {
+		_ = json.Unmarshal(data, &f.Selected)
+	}
+	for _, p := range cloud.Places() {
+		f.Places = append(f.Places, CloudPlace(p))
+	}
+	return f
+}
+
+// SetCloudFolder recuerda la carpeta de copias. No la crea ni mueve nada.
+func (s *Service) SetCloudFolder(ctx context.Context, path string) error {
+	data, err := json.Marshal(path)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.folderFile), 0o700); err != nil {
+		return err
+	}
+	return files.Write(ctx, s.folderFile, true, func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	})
+}
+
+// CloudVault es una copia guardada en Google Drive o en una carpeta.
 type CloudVault struct {
 	Name     string    `json:"name"`
 	Created  time.Time `json:"created"`
@@ -53,9 +97,9 @@ type CloudVault struct {
 	Bytes    int64     `json:"bytes"`
 }
 
-// CloudVaults devuelve las copias guardadas en la nube.
-func (s *Service) CloudVaults(ctx context.Context) ([]CloudVault, error) {
-	c, err := cloud.Connect(ctx)
+// CloudVaults devuelve las copias de folder, o las de Google Drive si está vacío.
+func (s *Service) CloudVaults(ctx context.Context, folder string) ([]CloudVault, error) {
+	c, err := cloud.Open(ctx, folder)
 	if err != nil {
 		return nil, err
 	}
@@ -70,12 +114,12 @@ func (s *Service) CloudVaults(ctx context.Context) ([]CloudVault, error) {
 	return list, nil
 }
 
-// CloudUpload sube una copia del Vault de path, que no hace falta abrir. Con replace
-// sustituye la copia existente.
-func (s *Service) CloudUpload(ctx context.Context, path string, replace bool) error {
+// CloudUpload guarda una copia del Vault de path, que no hace falta abrir. Con replace
+// actualiza la existente; si había que conservarla aparte, devuelve su nuevo nombre.
+func (s *Service) CloudUpload(ctx context.Context, folder, path string, replace bool) (string, error) {
 	list, err := vault.Files(path)
 	if err != nil {
-		return err
+		return "", err
 	}
 	var total int64
 	for _, f := range list {
@@ -83,20 +127,20 @@ func (s *Service) CloudUpload(ctx context.Context, path string, replace bool) er
 	}
 	ctx, done := s.start(ctx, total)
 	defer done()
-	c, err := cloud.Connect(ctx)
+	c, err := cloud.Open(ctx, folder)
 	if err != nil {
-		return err
+		return "", err
 	}
-	_, err = c.Upload(ctx, path, replace)
-	return err
+	r, err := c.Upload(ctx, path, replace)
+	return r.Kept, err
 }
 
 // CloudDownload recupera una copia en output, que no debe existir, y la añade a la
 // lista de recientes.
-func (s *Service) CloudDownload(ctx context.Context, name, output string) error {
+func (s *Service) CloudDownload(ctx context.Context, folder, name, output string) error {
 	connection, cancel := context.WithCancel(ctx)
 	defer cancel()
-	c, err := cloud.Connect(connection)
+	c, err := cloud.Open(connection, folder)
 	if err != nil {
 		return err
 	}
