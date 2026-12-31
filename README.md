@@ -9,7 +9,7 @@ Herramienta local-first para cifrar archivos y carpetas en Windows, macOS y Linu
 - [Instalación](docs/instalacion.md)
 - [Comandos](docs/cli.md)
 - [Aplicación de escritorio](docs/escritorio.md)
-- [Copias en Google Drive](docs/nube.md)
+- [Copias en iCloud, Proton y Google Drive](docs/nube.md)
 - [Arquitectura](docs/arquitectura.md)
 - [Pruebas y rendimiento](docs/pruebas.md)
 - [Versiones y compatibilidad](docs/versiones.md)
@@ -87,8 +87,9 @@ securevault vault list                                         # Vaults de la ca
 
 ### Nube
 
-Guarda copias de Vaults en tu Google Drive. Solo salen del equipo datos ya cifrados. La
-primera vez hay que crear un archivo de credenciales: [docs/nube.md](docs/nube.md).
+Guarda copias de Vaults en iCloud Drive, Proton Drive, otra carpeta sincronizada o Google
+Drive. Solo salen del equipo datos ya cifrados. Google Drive necesita un archivo de
+credenciales la primera vez: [docs/nube.md](docs/nube.md).
 
 ```bash
 securevault cloud login --client cliente.json        # La primera vez; después, sin --client
@@ -98,6 +99,17 @@ securevault cloud upload MisFotos.svault --replace   # Sustituye la copia anteri
 securevault cloud list                               # Muestra las copias guardadas
 securevault cloud download MisFotos -o copia.svault  # Descarga una copia
 securevault cloud logout                             # Cierra la sesión en este equipo
+
+# En una carpeta de iCloud, Proton u otro servicio, sin iniciar sesión
+securevault cloud folders
+securevault cloud upload MisFotos.svault --folder CARPETA
+securevault cloud download MisFotos --folder CARPETA -o copia2.svault
+
+# Copia automática; sin --folder, en Google Drive
+securevault cloud auto enable MisFotos.svault --folder CARPETA
+securevault cloud auto list
+securevault cloud auto run                           # Pone al día todas las copias
+securevault cloud auto disable MisFotos.svault --folder CARPETA
 ```
 
 ### Diagnóstico
@@ -131,7 +143,7 @@ CLI:
 | **Cifrar** | Cifra con identidad, contraseña o ambas |
 | **Descifrar** | Recupera o verifica un archivo `.sv` |
 | **Mis Vaults** | Crea y abre Vaults; añade, quita, restaura y verifica su contenido |
-| **Nube** | Sube y descarga copias en Google Drive |
+| **Nube** | Guarda y recupera copias en iCloud Drive, Proton Drive, otra carpeta o Google Drive, a mano o automáticamente |
 | **Identidades** | Crea, respalda e importa identidades |
 
 Para empezar, crea una identidad en **Identidades**, guarda su respaldo fuera del equipo

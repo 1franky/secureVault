@@ -254,7 +254,7 @@ func TestCloud(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := s.CloudVaults(t.Context()); !errors.Is(err, domain.ErrCloudLogin) {
+	if _, err := s.CloudVaults(t.Context(), ""); !errors.Is(err, domain.ErrCloudLogin) {
 		t.Fatalf("sin sesión: error = %v", err)
 	}
 	if err := s.CloudLogin(t.Context(), client); err != nil {
@@ -263,17 +263,17 @@ func TestCloud(t *testing.T) {
 	if st, err := s.CloudStatus(); err != nil || !st.LoggedIn || st.Email != cloudtest.Email {
 		t.Fatalf("estado = %+v, error = %v", st, err)
 	}
-	if err := s.CloudUpload(t.Context(), path, false); err != nil {
+	if _, err := s.CloudUpload(t.Context(), "", path, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CloudUpload(t.Context(), path, false); !errors.Is(err, domain.ErrDestinationExists) {
+	if _, err := s.CloudUpload(t.Context(), "", path, false); !errors.Is(err, domain.ErrDestinationExists) {
 		t.Fatalf("repetida: error = %v", err)
 	}
-	if list, err := s.CloudVaults(t.Context()); err != nil || len(list) != 1 || !list[0].Complete {
+	if list, err := s.CloudVaults(t.Context(), ""); err != nil || len(list) != 1 || !list[0].Complete {
 		t.Fatalf("lista = %+v, error = %v", list, err)
 	}
 	output := filepath.Join(dir, "copia.svault")
-	if err := s.CloudDownload(t.Context(), "v.svault", output); err != nil {
+	if err := s.CloudDownload(t.Context(), "", "v.svault", output); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.OpenVault(output, Credential{Identity: "default"}); err != nil {
@@ -284,5 +284,35 @@ func TestCloud(t *testing.T) {
 	}
 	if st, _ := s.CloudStatus(); st.LoggedIn || !st.Configured {
 		t.Fatalf("estado = %+v", st)
+	}
+}
+
+func TestCloudFolder(t *testing.T) {
+	s, dir := setup(t)
+	path, folder := filepath.Join(dir, "v.svault"), filepath.Join(dir, "copias")
+	if _, err := s.CreateVault(t.Context(), path, domain.ModeIdentity, "default", ""); err != nil {
+		t.Fatal(err)
+	}
+	if f := s.CloudFolders(); f.Selected != "" || f.Places == nil {
+		t.Fatalf("carpetas = %+v", f)
+	}
+	if err := s.SetCloudFolder(t.Context(), folder); err != nil {
+		t.Fatal(err)
+	}
+	if f := s.CloudFolders(); f.Selected != folder {
+		t.Fatalf("carpetas = %+v", f)
+	}
+	if kept, err := s.CloudUpload(t.Context(), folder, path, false); err != nil || kept != "" {
+		t.Fatalf("conservada = %q, error = %v", kept, err)
+	}
+	if list, err := s.CloudVaults(t.Context(), folder); err != nil || len(list) != 1 || !list[0].Complete {
+		t.Fatalf("lista = %+v, error = %v", list, err)
+	}
+	output := filepath.Join(dir, "copia.svault")
+	if err := s.CloudDownload(t.Context(), folder, "v.svault", output); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.OpenVault(output, Credential{Identity: "default"}); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -41,6 +41,8 @@ var exitCodes = map[string]int{
 	"cloud_not_found":     7,
 	"cloud_full":          8,
 	"cloud_unavailable":   8,
+	"copy_conflict":       5,
+	"copy_incomplete":     8,
 	"canceled":            130,
 }
 

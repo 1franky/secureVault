@@ -14,6 +14,54 @@ export interface AddResult {
 }
 
 /**
+ * AutoCopy es una copia automática y su estado.
+ */
+export interface AutoCopy {
+    "vault": string;
+    "name": string;
+
+    /**
+     * Vacío si es Google Drive.
+     */
+    "folder": string;
+
+    /**
+     * pending, copying, ok, conflict o error.
+     */
+    "state": string;
+
+    /**
+     * Code y Message explican el estado error, como en MarshalError.
+     */
+    "code": string;
+    "message": string;
+
+    /**
+     * De la última copia; nulo si no hay ninguna.
+     */
+    "time": string | null;
+}
+
+/**
+ * CloudFolders describe dónde se pueden guardar copias sin usar Google Drive.
+ */
+export interface CloudFolders {
+    /**
+     * Vacío si aún no se eligió ninguna.
+     */
+    "selected": string;
+    "places": CloudPlace[] | null;
+}
+
+/**
+ * CloudPlace es una carpeta sincronizada que existe en este equipo.
+ */
+export interface CloudPlace {
+    "name": string;
+    "path": string;
+}
+
+/**
  * CloudStatus describe la conexión con Google Drive.
  */
 export interface CloudStatus {
@@ -26,7 +74,7 @@ export interface CloudStatus {
 }
 
 /**
- * CloudVault es una copia guardada en la nube.
+ * CloudVault es una copia guardada en Google Drive o en una carpeta.
  */
 export interface CloudVault {
     "name": string;

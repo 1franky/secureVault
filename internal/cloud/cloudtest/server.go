@@ -60,6 +60,7 @@ type Server struct {
 	Revoked     bool   // La sesión ya no es válida.
 	DenyScope   bool   // El usuario desmarca el permiso.
 	Corrupt     bool   // Guarda las subidas con un byte cambiado.
+	DenyCopies  bool   // Rechaza copiar archivos dentro de Drive.
 
 	mu        sync.Mutex
 	files     []*File
@@ -166,6 +167,8 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		s.startUpload(w, r)
 	case strings.HasPrefix(r.URL.Path, "/session/"):
 		s.receive(w, r)
+	case r.Method == http.MethodPost && strings.HasSuffix(id, "/copy"):
+		s.copy(w, r, strings.TrimSuffix(id, "/copy"))
 	case r.Method == http.MethodPatch:
 		s.patch(w, r, id)
 	default:
@@ -271,6 +274,26 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "fileIdInUse")
 		return
 	}
+	s.files = append(s.files, f)
+	reply(w, http.StatusOK, describe(f))
+}
+
+func (s *Server) copy(w http.ResponseWriter, r *http.Request, id string) {
+	source := s.find(id)
+	if source == nil || source.Data == nil {
+		fail(w, http.StatusNotFound, "notFound")
+		return
+	}
+	if s.DenyCopies {
+		fail(w, http.StatusForbidden, "cannotCopyFile")
+		return
+	}
+	f := &File{Created: s.now(), Data: slices.Clone(source.Data)}
+	if json.NewDecoder(r.Body).Decode(f) != nil || len(f.Parents) != 1 || s.find(f.Parents[0]) == nil {
+		fail(w, http.StatusBadRequest, "invalid")
+		return
+	}
+	f.ID = s.newID()
 	s.files = append(s.files, f)
 	reply(w, http.StatusOK, describe(f))
 }

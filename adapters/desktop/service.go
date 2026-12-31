@@ -39,7 +39,10 @@ type Progress struct {
 type Service struct {
 	version string
 	recent  *recentList
-	emit    func(event string, data any)
+	// folderFile guarda la carpeta de copias elegida.
+	folderFile string
+	copies     *copier
+	emit       func(event string, data any)
 
 	base     context.Context
 	shutdown context.CancelFunc
@@ -58,7 +61,9 @@ func NewService(version, configDir string, emit func(event string, data any)) *S
 	base, shutdown := context.WithCancel(context.Background())
 	return &Service{
 		version: version, recent: &recentList{path: filepath.Join(configDir, "recent.json")}, emit: emit,
-		base: base, shutdown: shutdown,
+		folderFile: filepath.Join(configDir, "copies.json"),
+		copies:     newCopier(configDir, func() { emit(EventAutoCopy, nil) }),
+		base:       base, shutdown: shutdown,
 	}
 }
 

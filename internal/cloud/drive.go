@@ -277,6 +277,23 @@ func (c *Client) trash(ctx context.Context, id string) error {
 	return c.patch(ctx, id, map[string]any{"trashed": true})
 }
 
+// duplicate copia dentro de Drive un archivo que ya está ahí. Si no puede, devuelve
+// false y hay que subirlo. Un reintento puede dejar dos iguales, lo que no afecta a la
+// copia.
+func (c *Client) duplicate(ctx context.Context, f remoteFile, name, parent string) bool {
+	var done remoteFile
+	err := c.call(ctx, http.MethodPost, "/drive/v3/files/"+url.PathEscape(f.ID)+"/copy?fields="+url.QueryEscape(fileFields),
+		map[string]any{"name": name, "parents": []string{parent}}, &done)
+	if err != nil {
+		return false
+	}
+	if done.Size != f.Size || done.SHA256 != f.SHA256 {
+		_ = c.trash(ctx, done.ID)
+		return false
+	}
+	return true
+}
+
 // upload sube f, que mide size, y comprueba lo que recibió Google. Si la conexión se
 // corta, continúa desde el último byte recibido.
 func (c *Client) upload(ctx context.Context, f io.ReaderAt, size int64, sum, name, parent string, report func(int64)) error {

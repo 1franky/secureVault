@@ -335,3 +335,37 @@ func TestLoginIgnoresForeignRequests(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+func TestReplaceReusesUnchangedFiles(t *testing.T) {
+	c, s := connect(t)
+	dir, v := newVault(t)
+	if _, err := c.Upload(t.Context(), dir, false); err != nil {
+		t.Fatal(err)
+	}
+	add(t, v, "c.txt", "contenido c")
+	before := s.Uploads()
+	if _, err := c.Upload(t.Context(), dir, true); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.Uploads() - before; n != 2 { // El objeto nuevo y el manifiesto.
+		t.Fatalf("subidas = %d", n)
+	}
+	// Si Google no permite copiar, se sube todo.
+	s.Set(func() { s.DenyCopies = true })
+	before = s.Uploads()
+	if _, err := c.Upload(t.Context(), dir, true); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.Uploads() - before; n != 5 {
+		t.Fatalf("subidas = %d", n)
+	}
+	found, err := c.Find(t.Context(), "Fotos")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(t.TempDir(), "r.svault")
+	if err := c.Download(t.Context(), found, dst); err != nil {
+		t.Fatal(err)
+	}
+	checkVault(t, dst, 3)
+}

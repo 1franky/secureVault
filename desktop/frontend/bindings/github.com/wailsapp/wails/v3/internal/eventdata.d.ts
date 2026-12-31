@@ -12,6 +12,7 @@ import type * as desktop$0 from "../../../../1franky/secureVault/adapters/deskto
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "auto-copy": void;
             "files-dropped": string[] | null;
             "progress": desktop$0.Progress;
             "vault-locked": void;
