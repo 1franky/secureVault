@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -13,11 +12,6 @@ import (
 	"github.com/1franky/secureVault/internal/crypto"
 	"github.com/1franky/secureVault/internal/domain"
 	"github.com/1franky/secureVault/internal/vault"
-)
-
-const (
-	fileExt  = ".sv"
-	vaultExt = ".svault"
 )
 
 func (a *app) encryptCommand() *cobra.Command {
@@ -34,20 +28,14 @@ func (a *app) encryptCommand() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		toVault := info.IsDir() || mode == domain.ModeBoth
+		toVault := application.NeedsVault(info, mode)
 		if toVault && overwrite {
 			return usageError{"--overwrite solo se admite al cifrar un archivo sin Vault"}
 		}
 		dst := output
 		if dst == "" {
-			// Se resuelve la ruta para que "." o ".." tengan un nombre.
-			if dst, err = filepath.Abs(src); err != nil {
+			if dst, err = application.EncryptOutput(src, toVault); err != nil {
 				return err
-			}
-			if toVault {
-				dst += vaultExt
-			} else {
-				dst += fileExt
 			}
 		}
 		recipient, password, err := a.protect(ctx, c, mode)
@@ -132,13 +120,13 @@ func (a *app) decryptCommand() *cobra.Command {
 			}
 			dst := output
 			if dst == "" {
-				dst = strings.TrimSuffix(filepath.Clean(src), vaultExt) + "-restaurado"
+				dst, _ = application.DecryptOutput(src, true)
 			}
 			v, err := a.openVault(ctx, c, src)
 			if err != nil {
 				return err
 			}
-			progressCtx, done := a.progress(ctx, contentSize(v))
+			progressCtx, done := a.progress(ctx, v.Size())
 			err = v.Restore(progressCtx, dst)
 			done()
 			if err != nil {
@@ -149,11 +137,11 @@ func (a *app) decryptCommand() *cobra.Command {
 
 		dst := output
 		if dst == "" {
-			trimmed, ok := strings.CutSuffix(src, fileExt)
-			if !ok || filepath.Base(src) == fileExt {
+			suggested, ok := application.DecryptOutput(src, false)
+			if !ok {
 				return usageError{"el archivo no termina en .sv; indica el destino con --output"}
 			}
-			dst = trimmed
+			dst = suggested
 		}
 		id, password, err := a.openFile(ctx, c, src)
 		if err != nil {
@@ -176,18 +164,9 @@ func (a *app) decryptCommand() *cobra.Command {
 }
 
 func (a *app) openFile(ctx context.Context, c credentials, path string) (*crypto.Identity, string, error) {
-	f, err := os.Open(path)
+	mode, err := application.FileMode(path)
 	if err != nil {
 		return nil, "", err
-	}
-	byPassword, err := crypto.IsPasswordProtected(f)
-	_ = f.Close()
-	if err != nil {
-		return nil, "", fmt.Errorf("%s: %w", path, err)
-	}
-	mode := domain.ModeIdentity
-	if byPassword {
-		mode = domain.ModePassword
 	}
 	return a.open(ctx, c, mode)
 }
@@ -224,7 +203,7 @@ func (a *app) verifyVault(ctx context.Context, c credentials, dir string) error 
 	if err != nil {
 		return err
 	}
-	progressCtx, done := a.progress(ctx, contentSize(v))
+	progressCtx, done := a.progress(ctx, v.Size())
 	report, err := v.Verify(progressCtx)
 	done()
 	if err != nil {
@@ -245,12 +224,4 @@ func (a *app) verifyVault(ctx context.Context, c credentials, dir string) error 
 		err = fmt.Errorf("%d archivos no se pueden recuperar: %w", len(report.Damaged), domain.ErrCorrupted)
 	}
 	return err
-}
-
-func contentSize(v *vault.Vault) int64 {
-	var total int64
-	for _, e := range v.Entries() {
-		total += e.Size
-	}
-	return total
 }

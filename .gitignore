@@ -4,6 +4,7 @@
 /dist/
 /build/
 node_modules/
+/desktop/frontend/dist/
 *.test
 *.out
 *.db
