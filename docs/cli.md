@@ -21,9 +21,10 @@ Cada comando admite `--help`.
 | `cloud login [--client ARCHIVO]` | Inicia sesión en Google Drive |
 | `cloud logout` | Cierra la sesión en este equipo |
 | `cloud status` | Muestra la cuenta conectada |
-| `cloud list` | Muestra las copias guardadas en la nube |
-| `cloud upload VAULT [--replace]` | Sube una copia de un Vault |
-| `cloud download NOMBRE [-o DESTINO]` | Descarga una copia |
+| `cloud folders` | Muestra las carpetas de iCloud Drive y Proton Drive de este equipo |
+| `cloud list [--folder CARPETA]` | Muestra las copias guardadas |
+| `cloud upload VAULT [--folder CARPETA] [--replace]` | Guarda una copia de un Vault |
+| `cloud download NOMBRE [--folder CARPETA] [-o DESTINO]` | Recupera una copia |
 | `doctor [CARPETA]` | Revisa el almacén de claves y busca temporales |
 | `version` | Muestra la versión |
 
@@ -63,7 +64,8 @@ en que se pedirían. Las nuevas deben tener al menos 12 caracteres.
 
 ## Nube
 
-Los comandos `cloud` guardan copias completas de Vaults ya cifrados en Google Drive. La
+Los comandos `cloud` guardan copias de Vaults ya cifrados en Google Drive o, con
+`--folder`, en una carpeta sincronizada por iCloud, Proton u otro servicio. La
 configuración inicial, los límites y qué puede ver Google están en [nube.md](nube.md).
 
 ## Automatización
@@ -82,7 +84,7 @@ los mensajes pueden cambiar.
 | 5 | El destino, elemento, identidad o copia en la nube ya existe |
 | 6 | El Vault está en uso |
 | 7 | No se encontró la ruta, el Vault, el elemento o la copia |
-| 8 | Google Drive no responde o no tiene espacio |
+| 8 | Google Drive no responde o no tiene espacio, o la copia está incompleta |
 | 130 | Operación cancelada |
 
 Los comandos que eliminan datos piden confirmación; sin terminal requieren

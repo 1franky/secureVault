@@ -1,9 +1,54 @@
-# Copias en Google Drive
+# Copias en la nube
 
-SecureVault puede subir y descargar Vaults completos. Es opcional: también puedes
-copiar la carpeta `.svault` a mano a cualquier servicio.
+SecureVault puede guardar copias de Vaults ya cifrados en dos sitios. Es opcional:
 
-## Preparar la cuenta (solo una vez)
+- **[Una carpeta sincronizada](#icloud-proton-u-otra-carpeta)**, como la de iCloud Drive o
+  Proton Drive. No necesita configuración; la aplicación de cada servicio la sube.
+- **[Google Drive](#google-drive)**, directamente, sin instalar su aplicación.
+
+## iCloud, Proton u otra carpeta
+
+En la aplicación, abre **Nube > iCloud, Proton u otra carpeta** y elige la carpeta. Si
+iCloud Drive o Proton Drive están instalados, aparecen como sugerencia. Después usa
+**Guardar copia** y **Recuperar**.
+
+En la terminal, los mismos comandos aceptan `--folder`:
+
+```bash
+securevault cloud folders                                     # Carpetas de iCloud y Proton de este equipo
+securevault cloud upload MisFotos.svault --folder CARPETA     # Guarda una copia
+securevault cloud upload MisFotos.svault --folder CARPETA --replace   # La actualiza
+securevault cloud list --folder CARPETA                       # Copias guardadas
+securevault cloud download MisFotos --folder CARPETA          # Crea MisFotos.svault aquí
+```
+
+**Qué se guarda.** `MisFotos.svault`, que es un Vault normal y también se puede abrir ahí
+mismo, y `MisFotos.svault.copia.json`, con la lista de archivos, sus tamaños y sus sumas
+SHA-256. No contiene nombres ni datos del contenido.
+
+**Al actualizar** solo se escribe lo que cambió, y lo que quitaste del Vault también se
+quita de la copia. Si se interrumpe, la copia sigue siendo un Vault válido; repite la
+operación para completarla. Las dos copias se leen enteras para compararlas, así que el
+servicio puede tener que descargar los archivos que haya liberado del disco.
+
+**Si ya hay otro Vault con ese nombre**, o si cambió su única credencial, la copia anterior
+no se elimina: pasa a llamarse `MisFotos (anterior FECHA).svault`. Si cambiaste la
+contraseña porque alguien la conocía, elimina tú esa copia.
+
+**«Incompleta» en otro equipo** suele significar que el servicio aún no ha descargado todos
+los archivos. Espera a que termine; hasta entonces no se puede recuperar.
+
+**SecureVault no sabe si el servicio ya subió la copia.** Compruébalo en su aplicación antes
+de borrar otras.
+
+iCloud Drive se ha probado en macOS con archivos liberados del disco. Proton Drive e iCloud
+para Windows todavía no se han probado.
+
+## Google Drive
+
+SecureVault puede subir y descargar Vaults completos sin otra aplicación.
+
+### Preparar la cuenta (solo una vez)
 
 Google exige que cada aplicación tenga un identificador propio. Se crea en tu cuenta,
 es gratis y termina con la descarga de un **archivo JSON de credenciales**, que es el que
@@ -47,7 +92,7 @@ a obtenerlo y tengas que crear otro cliente en el mismo proyecto.
 autorizada. Si aparece «Google no ha verificado esta aplicación», pulsa **Continuar**, o
 **Configuración avanzada > Ir a SecureVault**: la aplicación es la que acabas de crear tú.
 
-### Cuidar el archivo JSON
+#### Cuidar el archivo JSON
 
 - **Usa el mismo en todos tus equipos.** Con un cliente de otro proyecto, Google no
   muestra las copias que ya habías subido.
@@ -56,7 +101,7 @@ autorizada. Si aparece «Google no ha verificado esta aplicación», pulsa **Con
 - No lo subas a un repositorio ni lo compartas. No da acceso a tu Drive por sí solo, pero
   permite hacerse pasar por tu aplicación.
 
-### Si algo falla
+#### Si algo falla
 
 | Qué aparece | Qué hacer |
 |---|---|
@@ -69,7 +114,7 @@ autorizada. Si aparece «Google no ha verificado esta aplicación», pulsa **Con
 | «la sesión caducó o se revocó» | Conecta de nuevo. Si ocurre cada 7 días, estás en modo de prueba |
 | No aparecen copias que ya habías subido | Conecta con la misma cuenta y el mismo proyecto de Google |
 
-## Desde la terminal
+### Desde la terminal
 
 ```bash
 securevault cloud login --client cliente.json   # La primera vez; abre el navegador
@@ -89,17 +134,17 @@ securevault cloud logout                        # Cierra la sesión en este equi
 `login` recibe la respuesta en un puerto local, por lo que el navegador debe estar en
 el mismo equipo.
 
-## Desde la aplicación de escritorio
+### Desde la aplicación de escritorio
 
 1. En **Nube**, pulsa **Elegir archivo de credenciales** y selecciona el JSON.
    Continúa en el navegador que se abre.
-2. **Subir Vault** muestra los Vaults recientes; **Elegir otro** busca una carpeta.
+2. **Guardar copia** muestra los Vaults recientes; **Elegir otro** busca una carpeta.
    No hace falta abrir el Vault. Si ya hay una copia con ese nombre, pide confirmación
    para reemplazarla.
-3. **Descargar** guarda la copia donde elijas y la añade a **Mis Vaults**. Ábrela y
+3. **Recuperar** guarda la copia donde elijas y la añade a **Mis Vaults**. Ábrela y
    pulsa **Verificar** antes de borrar otras copias.
 
-## Recuperar en otro equipo
+### Recuperar en otro equipo
 
 Necesitas tres cosas:
 
@@ -109,7 +154,7 @@ Necesitas tres cosas:
    guarda ninguna de las dos.**
 3. Espacio para el Vault completo.
 
-## Qué se sube
+### Qué se sube
 
 | | |
 |---|---|
@@ -120,7 +165,7 @@ Necesitas tres cosas:
 Si el Vault usa contraseña, quien acceda a tu Drive puede intentar adivinarla sin
 límite de intentos. Usa una larga o protege el Vault solo con la identidad.
 
-## Comportamiento
+### Comportamiento
 
 - **Cada subida es una copia completa.** No hay sincronización: los cambios locales no
   se envían solos y descargar nunca modifica un Vault existente.
@@ -137,7 +182,7 @@ límite de intentos. Usa una larga o protege el Vault solo con la identidad.
 - Las copias se eliminan desde la web de Drive. No cambies los archivos de dentro.
 - No subas el mismo Vault desde dos equipos a la vez.
 
-## Sesión
+### Sesión
 
 El permiso `drive.file` solo da acceso a lo que SecureVault crea. La sesión se guarda en
 el almacén de claves del sistema, nunca en un archivo, y sin ese almacén la nube no está
@@ -150,7 +195,9 @@ SecureVault en las [conexiones de tu cuenta](https://myaccount.google.com/connec
 
 - Se usan `net/http` y `golang.org/x/oauth2` en lugar de la biblioteca completa de
   Google: solo hacen falta unas pocas llamadas.
-- No hay una interfaz común de proveedores. Se definirá al añadir el segundo, cuando se
-  sepa qué comparten.
-- Los comandos y la aplicación usan `internal/cloud`; las pruebas, un servidor simulado
-  en `internal/cloud/cloudtest`.
+- Google Drive y la carpeta comparten la interfaz `cloud.Store`, que usan los comandos y la
+  aplicación.
+- iCloud y Proton se usan mediante su carpeta local: no piden credenciales a SecureVault y
+  sirve cualquier servicio que funcione igual.
+- El índice de una copia está fuera del Vault y no forma parte de su formato.
+- Las pruebas de Google Drive usan un servidor simulado en `internal/cloud/cloudtest`.
