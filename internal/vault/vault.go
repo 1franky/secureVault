@@ -249,7 +249,7 @@ func (v *Vault) ChangePassword(ctx context.Context, password string) error {
 // update ejecuta fn con el Vault bloqueado y el manifiesto al día, para no
 // perder los cambios de otro proceso.
 func (v *Vault) update(fn func() error) error {
-	unlock, err := lock(filepath.Join(v.dir, lockName))
+	unlock, err := Lock(filepath.Join(v.dir, lockName))
 	if err != nil {
 		return err
 	}

@@ -50,8 +50,39 @@ func New(configDir string) *Manager {
 	return &Manager{path: filepath.Join(configDir, "autocopy.json")}
 }
 
+// lock reserva la configuración, también frente a otros procesos. En Windows no se puede
+// leer un archivo mientras se reemplaza.
+func (m *Manager) lock() (unlock func(), err error) {
+	m.mu.Lock()
+	for range 100 {
+		var release func()
+		release, err = vault.Lock(filepath.Join(filepath.Dir(m.path), "autocopy.lock"))
+		if err == nil {
+			return func() { release(); m.mu.Unlock() }, nil
+		}
+		if !errors.Is(err, domain.ErrVaultBusy) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	m.mu.Unlock()
+	return nil, fmt.Errorf("abrir copias automáticas: %w", err)
+}
+
 // Jobs devuelve las copias configuradas.
 func (m *Manager) Jobs() ([]Job, error) {
+	if _, err := os.Stat(m.path); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	unlock, err := m.lock()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	return m.read()
+}
+
+func (m *Manager) read() ([]Job, error) {
 	data, err := os.ReadFile(m.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -67,17 +98,20 @@ func (m *Manager) Jobs() ([]Job, error) {
 }
 
 func (m *Manager) change(fn func([]Job) []Job) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	jobs, err := m.Jobs()
+	if err := os.MkdirAll(filepath.Dir(m.path), 0o700); err != nil {
+		return err
+	}
+	unlock, err := m.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	jobs, err := m.read()
 	if err != nil {
 		return err
 	}
 	data, err := json.Marshal(fn(jobs))
 	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(m.path), 0o700); err != nil {
 		return err
 	}
 	return files.Write(context.Background(), m.path, true, func(w io.Writer) error {

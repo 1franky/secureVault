@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/zalando/go-keyring"
@@ -220,5 +222,33 @@ func TestInterrupted(t *testing.T) {
 	run(t, m, k, true, false)
 	if n := recovered(t, k); n != 2 {
 		t.Fatalf("archivos = %d", n)
+	}
+}
+
+// TestConcurrentChanges usa un Manager por tarea, como la aplicación y los comandos.
+func TestConcurrentChanges(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "Fotos.svault")
+	if _, err := vault.Create(t.Context(), dir, domain.ModePassword, nil, password); err != nil {
+		t.Fatal(err)
+	}
+	config, folder := t.TempDir(), t.TempDir()
+	const n = 8
+	var tasks sync.WaitGroup
+	for i := range n {
+		tasks.Go(func() {
+			m := New(config)
+			if err := m.Enable(Key{dir, filepath.Join(folder, strconv.Itoa(i))}); err != nil {
+				t.Error(err)
+			}
+			for range 20 {
+				if _, err := m.Jobs(); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+	tasks.Wait()
+	if jobs, err := New(config).Jobs(); err != nil || len(jobs) != n {
+		t.Fatalf("copias = %d, error = %v", len(jobs), err)
 	}
 }

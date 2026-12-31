@@ -74,7 +74,7 @@ func Export(dir string, fn func([]File) error) error {
 		_, err := Mode(dir)
 		return err
 	}
-	unlock, err := lock(filepath.Join(dir, lockName))
+	unlock, err := Lock(filepath.Join(dir, lockName))
 	if err != nil {
 		return err
 	}
