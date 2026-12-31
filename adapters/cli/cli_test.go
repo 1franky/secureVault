@@ -384,3 +384,29 @@ func TestCloudCommands(t *testing.T) {
 		t.Errorf("tras cerrar sesión: código = %d", r.exit)
 	}
 }
+
+func TestCloudFolderCommands(t *testing.T) {
+	keyring.MockInit()
+	t.Chdir(t.TempDir())
+	ok(t, []string{pass1}, "vault", "create", "Fotos", "--mode", "password")
+	ok(t, nil, "cloud", "folders")
+	ok(t, nil, "cloud", "upload", "Fotos.svault", "--folder", "copias")
+	if r := run(t, nil, "cloud", "upload", "Fotos.svault", "--folder", "copias"); r.exit != 5 {
+		t.Errorf("copia existente: código = %d", r.exit)
+	}
+	ok(t, nil, "cloud", "upload", "Fotos.svault", "--folder", "copias", "--replace")
+	if r := ok(t, nil, "cloud", "list", "--folder", "copias"); strings.Count(r.out, "Fotos.svault") != 1 {
+		t.Errorf("lista = %q", r.out)
+	}
+	ok(t, nil, "cloud", "download", "Fotos", "--folder", "copias", "-o", "copia.svault")
+	ok(t, []string{pass1}, "verify", "copia.svault")
+	if err := os.Remove("copias/Fotos.svault/manifest.sv"); err != nil {
+		t.Fatal(err)
+	}
+	if r := run(t, nil, "cloud", "download", "Fotos", "--folder", "copias"); r.exit != 7 {
+		t.Errorf("sin manifiesto: código = %d", r.exit)
+	}
+	if r := run(t, nil, "cloud", "list", "--folder", "no/existe"); r.exit != 7 {
+		t.Errorf("carpeta inexistente: código = %d", r.exit)
+	}
+}

@@ -8,6 +8,8 @@ export {
 
 export type {
     AddResult,
+    CloudFolders,
+    CloudPlace,
     CloudStatus,
     CloudVault,
     Credential,

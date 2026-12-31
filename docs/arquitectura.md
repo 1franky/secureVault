@@ -7,7 +7,7 @@ están en [criptografia.md](criptografia.md) y el manejo de archivos en
 [archivos.md](archivos.md), y el formato de los Vaults en
 [formato-vault.md](formato-vault.md). Los comandos se describen en
 [cli.md](cli.md) y la aplicación gráfica en [escritorio.md](escritorio.md). Las
-copias en Google Drive se explican en [nube.md](nube.md).
+copias en la nube se explican en [nube.md](nube.md).
 
 ## Estructura actual
 
@@ -24,7 +24,7 @@ internal/keys/         Identidades en el almacén del sistema y respaldos
 internal/files/        Lectura y publicación segura de archivos
 internal/vault/        Vaults: crear, añadir, restaurar y verificar
 packaging/             Iconos, instaladores y comprobación de versiones
-internal/cloud/        Sesión y copias en Google Drive
+internal/cloud/        Copias en Google Drive y en carpetas sincronizadas
 ```
 
 Los demás paquetes de la especificación se crearán en la fase que los necesite.

@@ -22,7 +22,7 @@ almacén de claves del sistema.
 | Cifrar | Elegir o arrastrar un archivo o carpeta, la protección y el destino | `encrypt` |
 | Descifrar | Recuperar un `.sv` o comprobarlo con **Solo verificar** | `decrypt`, `verify` |
 | Mis Vaults | Crear, abrir, añadir, buscar, quitar, restaurar, verificar y cambiar la contraseña | `vault`, `decrypt`, `verify` |
-| Nube | Conectar Google Drive y subir o descargar copias; véase [nube.md](nube.md) | `cloud` |
+| Nube | Guardar y recuperar copias en iCloud, Proton, otra carpeta o Google Drive; véase [nube.md](nube.md) | `cloud` |
 | Identidades | Crear, respaldar e importar | `key` |
 
 ### Protección al cifrar
@@ -98,7 +98,7 @@ La CI comprueba que esté al día. Las pruebas de la interfaz se ejecutan con
   cancelada queda como incompleta y se puede retomar.
 - La lista de Vaults recientes guarda solo sus rutas, en `SecureVault/recent.json`
   dentro de la carpeta de configuración del usuario. Quitar uno de la lista no
-  elimina el Vault.
+  elimina el Vault. La carpeta elegida para las copias se guarda en `copies.json`.
 
 ## Seguridad
 

@@ -4,7 +4,7 @@ import type { VaultInfo } from "../bindings/github.com/1franky/secureVault/adapt
 
 export { Service };
 export type {
-  CloudStatus, CloudVault, Credential, Identity, PathInfo, Progress, Status, VaultContents, VaultInfo,
+  CloudFolders, CloudStatus, CloudVault, Credential, Identity, PathInfo, Progress, Status, VaultContents, VaultInfo,
 } from "../bindings/github.com/1franky/secureVault/adapters/desktop";
 
 export type Mode = "identity" | "password" | "both";
@@ -32,6 +32,7 @@ const messages: Record<string, string> = {
   cloud_not_found: "Esa copia ya no está completa en la nube.",
   cloud_full: "No queda espacio en Google Drive.",
   cloud_unavailable: "No se pudo conectar con Google Drive. Revisa la conexión y vuelve a intentarlo.",
+  copy_incomplete: "La copia está incompleta. Puede que aún se esté sincronizando: espera y vuelve a intentarlo.",
   not_found: "No se encontró el archivo o la carpeta.",
 };
 

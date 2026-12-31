@@ -19,10 +19,10 @@ import (
 var openBrowser = cloud.OpenBrowser
 
 func (a *app) cloudCommand() *cobra.Command {
-	cmd := a.group("cloud", "Guarda y recupera Vaults en Google Drive")
+	cmd := a.group("cloud", "Guarda y recupera copias de Vaults en Google Drive o en una carpeta sincronizada")
 	cmd.AddCommand(
 		a.cloudLoginCommand(), a.cloudLogoutCommand(), a.cloudStatusCommand(),
-		a.cloudListCommand(), a.cloudUploadCommand(), a.cloudDownloadCommand(),
+		a.cloudListCommand(), a.cloudUploadCommand(), a.cloudDownloadCommand(), a.cloudFoldersCommand(),
 	)
 	return cmd
 }
@@ -77,9 +77,34 @@ func (a *app) cloudStatusCommand() *cobra.Command {
 	})
 }
 
+func (a *app) cloudFoldersCommand() *cobra.Command {
+	return a.command("folders", "Muestra las carpetas de iCloud Drive y Proton Drive de este equipo", 0, 0, func(context.Context, []string) error {
+		type item struct {
+			Name string `json:"name"`
+			Path string `json:"path"`
+		}
+		list := []item{}
+		var text strings.Builder
+		for _, p := range cloud.Places() {
+			list = append(list, item(p))
+			fmt.Fprintf(&text, "%s  %s\n", p.Name, printable(p.Path))
+		}
+		if len(list) == 0 {
+			a.note("No se encontró ninguna; puedes usar cualquier carpeta con --folder")
+		}
+		return a.print(map[string]any{"folders": list}, "%s", text.String())
+	})
+}
+
+func folderFlag(cmd *cobra.Command, folder *string) *cobra.Command {
+	cmd.Flags().StringVar(folder, "folder", "", "usa esta carpeta en lugar de Google Drive")
+	return cmd
+}
+
 func (a *app) cloudListCommand() *cobra.Command {
-	return a.command("list", "Muestra los Vaults guardados en la nube", 0, 0, func(ctx context.Context, _ []string) error {
-		c, err := cloud.Connect(ctx)
+	var folder string
+	cmd := a.command("list", "Muestra las copias guardadas", 0, 0, func(ctx context.Context, _ []string) error {
+		c, err := cloud.Open(ctx, folder)
 		if err != nil {
 			return err
 		}
@@ -102,18 +127,24 @@ func (a *app) cloudListCommand() *cobra.Command {
 			if !v.Complete {
 				detail = "incompleto"
 			}
-			fmt.Fprintf(&text, "%s  %-10s  %s\n", v.Created.Local().Format("2006-01-02 15:04"), detail, printable(v.Name))
+			created := "-"
+			if !v.Created.IsZero() {
+				created = v.Created.Local().Format("2006-01-02 15:04")
+			}
+			fmt.Fprintf(&text, "%-16s  %-10s  %s\n", created, detail, printable(v.Name))
 		}
 		if len(list) == 0 {
-			a.note("No hay Vaults en la nube")
+			a.note("No hay copias")
 		}
 		return a.print(map[string]any{"vaults": list}, "%s", text.String())
 	})
+	return folderFlag(cmd, &folder)
 }
 
 func (a *app) cloudUploadCommand() *cobra.Command {
 	var replace bool
-	cmd := a.command("upload VAULT", "Sube una copia de un Vault", 1, 1, func(ctx context.Context, args []string) error {
+	var folder string
+	cmd := a.command("upload VAULT", "Guarda una copia de un Vault", 1, 1, func(ctx context.Context, args []string) error {
 		list, err := vault.Files(args[0])
 		if err != nil {
 			return err
@@ -122,7 +153,7 @@ func (a *app) cloudUploadCommand() *cobra.Command {
 		for _, f := range list {
 			total += f.Size
 		}
-		c, err := cloud.Connect(ctx)
+		c, err := cloud.Open(ctx, folder)
 		if err != nil {
 			return err
 		}
@@ -133,19 +164,26 @@ func (a *app) cloudUploadCommand() *cobra.Command {
 			return err
 		}
 		if r.Resumed > 0 {
-			a.note("Se retomó una subida anterior: %d de %d archivos ya estaban.", r.Resumed, r.Files)
+			a.note("%d de %d archivos ya estaban en la copia.", r.Resumed, r.Files)
 		}
-		return a.print(map[string]any{"name": r.Name, "files": r.Files, "bytes": r.Bytes, "resumed": r.Resumed},
-			"%s guardado en la nube (%s)\n", printable(r.Name), size(r.Bytes))
+		if r.Kept != "" {
+			a.note("La copia que había puede ser de otro Vault o tener otra contraseña. Se conserva como %s", printable(r.Kept))
+		}
+		where := "la nube"
+		if folder != "" {
+			where = printable(folder)
+		}
+		return a.print(map[string]any{"name": r.Name, "files": r.Files, "bytes": r.Bytes, "resumed": r.Resumed, "kept": r.Kept},
+			"%s guardado en %s (%s)\n", printable(r.Name), where, size(r.Bytes))
 	})
-	cmd.Flags().BoolVar(&replace, "replace", false, "sustituye la copia existente, que va a la papelera de Drive")
-	return cmd
+	cmd.Flags().BoolVar(&replace, "replace", false, "actualiza la copia existente; en Drive, la anterior va a la papelera")
+	return folderFlag(cmd, &folder)
 }
 
 func (a *app) cloudDownloadCommand() *cobra.Command {
-	var output string
-	cmd := a.command("download NOMBRE", "Descarga un Vault de la nube", 1, 1, func(ctx context.Context, args []string) error {
-		c, err := cloud.Connect(ctx)
+	var output, folder string
+	cmd := a.command("download NOMBRE", "Recupera un Vault desde su copia", 1, 1, func(ctx context.Context, args []string) error {
+		c, err := cloud.Open(ctx, folder)
 		if err != nil {
 			return err
 		}
@@ -167,8 +205,8 @@ func (a *app) cloudDownloadCommand() *cobra.Command {
 			return err
 		}
 		a.note("Comprueba que puedes abrirlo con: securevault verify %s", printable(dst))
-		return a.print(map[string]any{"output": dst, "files": v.Files, "bytes": v.Bytes}, "Vault descargado en %s\n", printable(dst))
+		return a.print(map[string]any{"output": dst, "files": v.Files, "bytes": v.Bytes}, "Vault recuperado en %s\n", printable(dst))
 	})
 	cmd.Flags().StringVarP(&output, "output", "o", "", "carpeta de destino")
-	return cmd
+	return folderFlag(cmd, &folder)
 }
