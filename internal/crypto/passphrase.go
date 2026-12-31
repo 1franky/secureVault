@@ -2,6 +2,7 @@ package crypto
 
 import (
 	"fmt"
+	"testing"
 
 	"filippo.io/age"
 
@@ -18,6 +19,16 @@ const (
 
 // workFactor es variable solo para que las pruebas no paguen el costo completo.
 var workFactor = defaultWorkFactor
+
+// UseFastPasswordsInTests reduce el costo de las contraseñas en las pruebas de
+// otros paquetes. Fuera de go test provoca un panic, para que nunca debilite
+// datos reales.
+func UseFastPasswordsInTests() {
+	if !testing.Testing() {
+		panic("crypto: UseFastPasswordsInTests solo se puede usar en pruebas")
+	}
+	workFactor = 10
+}
 
 func passwordRecipient(password string) (*age.ScryptRecipient, error) {
 	if password == "" {

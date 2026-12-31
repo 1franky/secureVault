@@ -29,6 +29,17 @@ var (
 	ErrNotRegularFile = errors.New("no es un archivo regular")
 	// ErrSourceChanged indica que el origen cambió mientras se procesaba.
 	ErrSourceChanged = errors.New("el archivo de origen cambió durante la operación")
-	// ErrUnsafePath indica una ruta que saldría del directorio de destino.
-	ErrUnsafePath = errors.New("ruta no segura")
+	// ErrUnsafePath indica una ruta que saldría del directorio de destino o que
+	// este sistema no puede representar.
+	ErrUnsafePath = errors.New("ruta no segura o no admitida")
+	// ErrNotVault indica que el directorio no es un Vault.
+	ErrNotVault = errors.New("no es un Vault")
+	// ErrUnsupportedVersion indica un formato de Vault que esta versión no conoce.
+	ErrUnsupportedVersion = errors.New("versión de formato no compatible")
+	// ErrEntryExists indica que el Vault ya contiene un elemento con ese nombre.
+	ErrEntryExists = errors.New("el Vault ya contiene ese elemento")
+	// ErrVaultBusy indica que otra operación está modificando el Vault.
+	ErrVaultBusy = errors.New("el Vault está en uso por otra operación")
+	// ErrVaultInSource indica que se intentó guardar un Vault dentro de sí mismo.
+	ErrVaultInSource = errors.New("la carpeta de origen contiene el propio Vault")
 )

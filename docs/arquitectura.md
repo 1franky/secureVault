@@ -4,7 +4,8 @@ La especificación completa está en
 [SecureVault-Technical-Specification.md](../SecureVault-Technical-Specification.md).
 Este documento describe lo que ya existe en el código. Las decisiones de cifrado
 están en [criptografia.md](criptografia.md) y el manejo de archivos en
-[archivos.md](archivos.md).
+[archivos.md](archivos.md), y el formato de los Vaults en
+[formato-vault.md](formato-vault.md).
 
 ## Estructura actual
 
@@ -14,6 +15,7 @@ internal/application/  Casos de uso: cifrar y descifrar un archivo
 internal/domain/       Tipos, reglas y errores de dominio
 internal/crypto/       Cifrado con age, identidades y clave de Vault
 internal/files/        Lectura y publicación segura de archivos
+internal/vault/        Vaults: crear, añadir, restaurar y verificar
 ```
 
 Los demás paquetes de la especificación se crearán en la fase que los necesite.

@@ -14,6 +14,11 @@ import (
 	"github.com/1franky/secureVault/internal/domain"
 )
 
+func TestMain(m *testing.M) {
+	crypto.UseFastPasswordsInTests()
+	os.Exit(m.Run())
+}
+
 type paths struct{ dir, src, enc, dec string }
 
 func newPaths(t *testing.T, content []byte) paths {
