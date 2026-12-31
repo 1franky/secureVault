@@ -13,6 +13,8 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/1franky/secureVault/internal/cloud"
+	"github.com/1franky/secureVault/internal/cloud/cloudtest"
 	"github.com/1franky/secureVault/internal/crypto"
 	"github.com/1franky/secureVault/internal/domain"
 )
@@ -235,5 +237,52 @@ func TestMarshalError(t *testing.T) {
 	var got struct{ Code, Message string }
 	if err := json.Unmarshal(MarshalError(domain.ErrInvalidCredential), &got); err != nil || got.Code != "invalid_credential" || got.Message == "" {
 		t.Fatalf("resultado = %+v, error = %v", got, err)
+	}
+}
+
+func TestCloud(t *testing.T) {
+	s, dir := setup(t)
+	server := cloudtest.New()
+	defer server.Close()
+	cloud.UseServerInTests(server.URL)
+	openBrowser = cloudtest.Browse
+	defer func() { openBrowser = cloud.OpenBrowser }()
+	client := filepath.Join(dir, "cliente.json")
+	write(t, client, cloudtest.ClientFile)
+	path := filepath.Join(dir, "v.svault")
+	if _, err := s.CreateVault(t.Context(), path, domain.ModeIdentity, "default", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.CloudVaults(t.Context()); !errors.Is(err, domain.ErrCloudLogin) {
+		t.Fatalf("sin sesión: error = %v", err)
+	}
+	if err := s.CloudLogin(t.Context(), client); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := s.CloudStatus(); err != nil || !st.LoggedIn || st.Email != cloudtest.Email {
+		t.Fatalf("estado = %+v, error = %v", st, err)
+	}
+	if err := s.CloudUpload(t.Context(), path, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CloudUpload(t.Context(), path, false); !errors.Is(err, domain.ErrDestinationExists) {
+		t.Fatalf("repetida: error = %v", err)
+	}
+	if list, err := s.CloudVaults(t.Context()); err != nil || len(list) != 1 || !list[0].Complete {
+		t.Fatalf("lista = %+v, error = %v", list, err)
+	}
+	output := filepath.Join(dir, "copia.svault")
+	if err := s.CloudDownload(t.Context(), "v.svault", output); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.OpenVault(output, Credential{Identity: "default"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CloudLogout(); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := s.CloudStatus(); st.LoggedIn || !st.Configured {
+		t.Fatalf("estado = %+v", st)
 	}
 }

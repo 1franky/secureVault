@@ -50,4 +50,14 @@ var (
 	ErrVaultBusy = errors.New("el Vault está en uso por otra operación")
 	// ErrVaultInSource indica que se intentó guardar un Vault dentro de sí mismo.
 	ErrVaultInSource = errors.New("la carpeta de origen contiene el propio Vault")
+	// ErrCloudClient indica que falta el archivo de credenciales de Google o no sirve.
+	ErrCloudClient = errors.New("credenciales de aplicación de Google no válidas")
+	// ErrCloudLogin indica que no hay una sesión válida en la nube.
+	ErrCloudLogin = errors.New("no hay una sesión iniciada en Google Drive")
+	// ErrCloudNotFound indica que la nube no tiene una copia completa con ese nombre.
+	ErrCloudNotFound = errors.New("no hay una copia completa en la nube con ese nombre")
+	// ErrCloudFull indica que la cuenta no tiene espacio.
+	ErrCloudFull = errors.New("no queda espacio en Google Drive")
+	// ErrCloudUnavailable indica que la nube no respondió tras varios intentos.
+	ErrCloudUnavailable = errors.New("no se pudo conectar con Google Drive")
 )

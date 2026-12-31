@@ -42,6 +42,13 @@ beforeEach(() => {
     AddToVault: vi.fn(async () => ({ contents, skipped: [] })),
     RemoveFromVault: vi.fn(async () => ({ ...contents, files: 0, bytes: 0, entries: [] })),
     CloseVault: vi.fn(async () => {}),
+    CloudStatus: vi.fn(async () => ({ configured: true, loggedIn: true, email: "a@example.com" })),
+    CloudVaults: vi.fn(async () => [
+      { name: "v.svault", created: "2026-01-02T03:04:05Z", complete: true, files: 1, bytes: 5 },
+      { name: "w.svault", created: "2026-01-02T03:04:05Z", complete: false, files: 0, bytes: 0 },
+    ]),
+    CloudLogin: vi.fn(async () => {}),
+    CloudUpload: vi.fn(async () => {}),
   });
 });
 afterEach(cleanup);
@@ -150,4 +157,26 @@ test("sin identidades propone usar contraseña", async () => {
   await screen.findByText(/Aún no tienes una identidad/);
   await drop("/foto.jpg");
   expect((await screen.findByRole("radio", { name: "Contraseña" })).getAttribute("aria-checked")).toBe("true");
+});
+
+test("la primera conexión pide el archivo de credenciales", async () => {
+  mocks.service.CloudStatus.mockResolvedValueOnce({ configured: false, loggedIn: false, email: "" });
+  mocks.openFile.mockResolvedValueOnce("/cliente.json");
+  render(<App />);
+  await click("Nube");
+  await click("Elegir archivo de credenciales");
+  await screen.findByText(/a@example.com/);
+  expect(mocks.service.CloudLogin).toHaveBeenCalledWith("/cliente.json");
+  expect(screen.queryByRole("button", { name: "Descargar w.svault" })).toBeNull();
+});
+
+test("reemplazar una copia en la nube exige confirmación", async () => {
+  mocks.service.CloudUpload.mockRejectedValueOnce(failure("destination_exists"));
+  render(<App />);
+  await click("Nube");
+  await click(/Subir Vault/);
+  await click("Subir v.svault");
+  fireEvent.click(await screen.findByText("Reemplazar"));
+  await screen.findByText("Copia guardada en Google Drive.");
+  expect(mocks.service.CloudUpload.mock.calls).toEqual([["/v.svault", false], ["/v.svault", true]]);
 });

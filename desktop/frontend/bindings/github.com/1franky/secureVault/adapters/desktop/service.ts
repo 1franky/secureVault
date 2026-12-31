@@ -48,6 +48,51 @@ export function CloseVault(): $CancellablePromise<void> {
 }
 
 /**
+ * CloudDownload recupera una copia en output, que no debe existir, y la añade a la
+ * lista de recientes.
+ */
+export function CloudDownload(name: string, output: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudDownload", name, output);
+}
+
+/**
+ * CloudLogin inicia sesión en el navegador. clientPath es el archivo de credenciales
+ * de Google; vacío usa el de la vez anterior.
+ */
+export function CloudLogin(clientPath: string): $CancellablePromise<void> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudLogin", clientPath);
+}
+
+/**
+ * CloudLogout cierra la sesión en este equipo.
+ */
+export function CloudLogout(): $CancellablePromise<void> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudLogout");
+}
+
+/**
+ * CloudStatus consulta la conexión guardada, sin usar la red.
+ */
+export function CloudStatus(): $CancellablePromise<$models.CloudStatus> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudStatus");
+}
+
+/**
+ * CloudUpload sube una copia del Vault de path, que no hace falta abrir. Con replace
+ * sustituye la copia existente.
+ */
+export function CloudUpload(path: string, replace: boolean): $CancellablePromise<void> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudUpload", path, replace);
+}
+
+/**
+ * CloudVaults devuelve las copias guardadas en la nube.
+ */
+export function CloudVaults(): $CancellablePromise<$models.CloudVault[] | null> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.CloudVaults");
+}
+
+/**
  * CreateVault crea un Vault vacío y lo deja abierto.
  */
 export function CreateVault(path: string, mode: domain$0.Mode, identity: string, password: string): $CancellablePromise<$models.VaultContents> {

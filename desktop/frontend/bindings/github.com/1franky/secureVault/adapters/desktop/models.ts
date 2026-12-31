@@ -14,6 +14,29 @@ export interface AddResult {
 }
 
 /**
+ * CloudStatus describe la conexión con Google Drive.
+ */
+export interface CloudStatus {
+    /**
+     * Ya se importó el archivo de credenciales.
+     */
+    "configured": boolean;
+    "loggedIn": boolean;
+    "email": string;
+}
+
+/**
+ * CloudVault es una copia guardada en la nube.
+ */
+export interface CloudVault {
+    "name": string;
+    "created": string;
+    "complete": boolean;
+    "files": number;
+    "bytes": number;
+}
+
+/**
  * Credential abre datos existentes: con Password si no está vacía o, si no, con la
  * identidad guardada.
  */

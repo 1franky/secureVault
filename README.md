@@ -8,6 +8,7 @@ Herramienta local-first para cifrar archivos y carpetas en Windows, macOS y Linu
 - [Especificación técnica](SecureVault-Technical-Specification.md)
 - [Comandos](docs/cli.md)
 - [Aplicación de escritorio](docs/escritorio.md)
+- [Copias en Google Drive](docs/nube.md)
 - [Arquitectura](docs/arquitectura.md)
 
 ## Inicio rápido
@@ -74,6 +75,21 @@ securevault vault clean MisFotos.svault                        # Elimina restos 
 securevault vault list                                         # Vaults de la carpeta actual
 ```
 
+### Nube
+
+Guarda copias de Vaults en tu Google Drive. Solo salen del equipo datos ya cifrados. La
+primera vez hay que crear un archivo de credenciales: [docs/nube.md](docs/nube.md).
+
+```bash
+securevault cloud login --client cliente.json        # La primera vez; después, sin --client
+securevault cloud status                             # Muestra la cuenta conectada
+securevault cloud upload MisFotos.svault             # Sube una copia
+securevault cloud upload MisFotos.svault --replace   # Sustituye la copia anterior
+securevault cloud list                               # Muestra las copias guardadas
+securevault cloud download MisFotos -o copia.svault  # Descarga una copia
+securevault cloud logout                             # Cierra la sesión en este equipo
+```
+
 ### Diagnóstico
 
 ```bash
@@ -96,11 +112,28 @@ Los códigos de salida y el resto de detalles están en [docs/cli.md](docs/cli.m
 
 ## Aplicación de escritorio
 
-Requiere Node.js y, en Linux, GTK 4 y WebKitGTK; consulta
+Ofrece las mismas operaciones con ventanas, y sus archivos son compatibles con los de la
+CLI:
+
+| Pantalla | Función |
+|---|---|
+| **Inicio** | Resumen; arrastra aquí un archivo, una carpeta o un Vault |
+| **Cifrar** | Cifra con identidad, contraseña o ambas |
+| **Descifrar** | Recupera o verifica un archivo `.sv` |
+| **Mis Vaults** | Crea y abre Vaults; añade, quita, restaura y verifica su contenido |
+| **Nube** | Sube y descarga copias en Google Drive |
+| **Identidades** | Crea, respalda e importa identidades |
+
+Para empezar, crea una identidad en **Identidades**, guarda su respaldo fuera del equipo
+y arrastra algo a **Cifrar**. La guía completa está en
 [docs/escritorio.md](docs/escritorio.md).
 
+### Compilar y abrir
+
+Requiere Node.js con npm 11 y, en Linux, GTK 4 y WebKitGTK.
+
 ```bash
-cd desktop/frontend && npm ci && npm run build && cd ../..
+cd desktop/frontend && npx npm@11 ci && npm run build && cd ../..
 go build -tags "desktop production" -o bin/ ./cmd/securevault-desktop
 bin/securevault-desktop
 ```

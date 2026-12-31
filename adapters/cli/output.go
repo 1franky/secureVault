@@ -36,6 +36,11 @@ var exitCodes = map[string]int{
 	"not_vault":           7,
 	"entry_not_found":     7,
 	"not_found":           7,
+	"cloud_client":        2,
+	"cloud_login":         3,
+	"cloud_not_found":     7,
+	"cloud_full":          8,
+	"cloud_unavailable":   8,
 	"canceled":            130,
 }
 

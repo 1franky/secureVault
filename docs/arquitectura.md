@@ -6,7 +6,8 @@ Este documento describe lo que ya existe en el código. Las decisiones de cifrad
 están en [criptografia.md](criptografia.md) y el manejo de archivos en
 [archivos.md](archivos.md), y el formato de los Vaults en
 [formato-vault.md](formato-vault.md). Los comandos se describen en
-[cli.md](cli.md) y la aplicación gráfica en [escritorio.md](escritorio.md).
+[cli.md](cli.md) y la aplicación gráfica en [escritorio.md](escritorio.md). Las
+copias en Google Drive se explican en [nube.md](nube.md).
 
 ## Estructura actual
 
@@ -22,6 +23,7 @@ internal/crypto/       Cifrado con age, identidades y clave de Vault
 internal/keys/         Identidades en el almacén del sistema y respaldos
 internal/files/        Lectura y publicación segura de archivos
 internal/vault/        Vaults: crear, añadir, restaurar y verificar
+internal/cloud/        Sesión y copias en Google Drive
 ```
 
 Los demás paquetes de la especificación se crearán en la fase que los necesite.
@@ -59,5 +61,6 @@ GUI ni nube.
 | Wails | v3.2.0 | M06 |
 | React | 19.3.1 | M06 |
 | TypeScript | 5.9.3 | M06 |
+| `golang.org/x/oauth2` | v0.38.0 | M07 |
 
 Las dependencias se añaden a `go.mod` cuando el código empieza a usarlas.
