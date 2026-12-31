@@ -2,25 +2,20 @@
 package main
 
 import (
-	"fmt"
-	"io"
+	"context"
 	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/1franky/secureVault/adapters/cli"
 )
 
 // version se sustituye al compilar con -ldflags "-X main.version=...".
 var version = "dev"
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
-}
-
-func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 1 && args[0] == "version" {
-		if _, err := fmt.Fprintln(stdout, "securevault", version); err != nil {
-			return 1
-		}
-		return 0
-	}
-	_, _ = fmt.Fprintln(stderr, "uso: securevault version")
-	return 2
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// Tras la primera señal se cancela con orden; la segunda termina el proceso.
+	context.AfterFunc(ctx, stop)
+	os.Exit(cli.Run(ctx, version, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

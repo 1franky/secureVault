@@ -1,0 +1,78 @@
+# Comandos de `securevault`
+
+Cada comando admite `--help`.
+
+| Comando | Función |
+|---|---|
+| `key generate [--name N] [--file ARCHIVO]` | Crea una identidad |
+| `key list` | Muestra las identidades guardadas |
+| `key backup -o ARCHIVO [--identity N]` | Crea un respaldo con contraseña |
+| `key import ARCHIVO [--name N]` | Recupera un respaldo |
+| `encrypt RUTA [--mode M] [-o DESTINO]` | Cifra un archivo o una carpeta |
+| `decrypt RUTA [-o DESTINO]` | Descifra un archivo `.sv` o un Vault |
+| `verify RUTA` | Comprueba que todo se puede recuperar |
+| `vault create NOMBRE [--mode M]` | Crea un Vault vacío |
+| `vault list [CARPETA]` | Muestra los Vaults de una carpeta |
+| `vault inspect VAULT` | Muestra el contenido |
+| `vault add VAULT RUTA... [--replace]` | Añade o sustituye elementos |
+| `vault remove VAULT ELEMENTO` | Quita un elemento |
+| `vault password VAULT` | Cambia la contraseña |
+| `vault clean VAULT` | Elimina restos de operaciones interrumpidas |
+| `doctor [CARPETA]` | Revisa el almacén de claves y busca temporales |
+| `version` | Muestra la versión |
+
+## Protección
+
+`--mode` admite `identity` (por defecto), `password` y `both`.
+
+- Un archivo con `identity` o `password` produce un `.sv`.
+- Una carpeta, o cualquier elemento con `both`, produce un Vault `.svault`.
+- Con `both`, **cualquiera** de las dos credenciales abre los datos.
+
+Al abrir, la credencial se elige sola. En un Vault `both` se usa la identidad y,
+si no está disponible, la contraseña. `--with identity` o `--with password`
+fuerza la elección.
+
+## Identidades
+
+Se guardan en el almacén del sistema: Llavero de macOS, Administrador de
+credenciales de Windows o Secret Service en Linux. Una identidad nunca se
+sobrescribe. Otros programas que se ejecuten con tu usuario podrían leerla.
+
+Si no hay almacén, por ejemplo en un servidor:
+
+```bash
+securevault key generate --file identidad.age
+securevault encrypt ./datos --identity-file identidad.age
+```
+
+**Si pierdes todas tus identidades y contraseñas, los datos no se pueden
+recuperar.** Guarda un respaldo fuera del equipo y prueba a importarlo.
+
+## Contraseñas
+
+Nunca se aceptan como argumento. Se piden en la terminal o, con
+`--password-stdin`, se leen de la entrada estándar, una por línea y en el orden
+en que se pedirían. Las nuevas deben tener al menos 12 caracteres.
+
+## Automatización
+
+Con `--json`, el resultado se escribe en la salida estándar y los errores en la
+de errores: `{"error":{"code":"...","message":"..."}}`. Los códigos son estables;
+los mensajes pueden cambiar.
+
+| Salida | Significado |
+|---|---|
+| 0 | Correcto |
+| 1 | Otro error |
+| 2 | Uso incorrecto o contraseña nueva no válida |
+| 3 | Credencial incorrecta o no disponible |
+| 4 | Datos dañados o formato no compatible |
+| 5 | El destino, elemento o identidad ya existe |
+| 6 | El Vault está en uso |
+| 7 | No se encontró la ruta, el Vault o el elemento |
+| 130 | Operación cancelada |
+
+Los comandos que eliminan datos piden confirmación; sin terminal requieren
+`--yes`. `Ctrl+C` cancela sin dejar resultados a medias, y una segunda vez
+termina de inmediato.

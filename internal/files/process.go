@@ -206,20 +206,33 @@ func syncDir(dir string) {
 	}
 }
 
-// ContextReader devuelve un lector que falla cuando se cancela ctx.
-func ContextReader(ctx context.Context, r io.Reader) io.Reader {
-	return &contextReader{ctx, r}
+type progressKey struct{}
+
+// WithProgress hace que las lecturas realizadas con ctx avisen a report de los
+// bytes leídos.
+func WithProgress(ctx context.Context, report func(n int)) context.Context {
+	return context.WithValue(ctx, progressKey{}, report)
 }
 
-// contextReader detiene la lectura cuando se cancela el contexto.
+// ContextReader devuelve un lector que falla cuando se cancela ctx.
+func ContextReader(ctx context.Context, r io.Reader) io.Reader {
+	report, _ := ctx.Value(progressKey{}).(func(int))
+	return &contextReader{ctx, r, report}
+}
+
 type contextReader struct {
-	ctx context.Context
-	r   io.Reader
+	ctx    context.Context
+	r      io.Reader
+	report func(int) // Puede ser nil.
 }
 
 func (c *contextReader) Read(p []byte) (int, error) {
 	if err := c.ctx.Err(); err != nil {
 		return 0, err
 	}
-	return c.r.Read(p)
+	n, err := c.r.Read(p)
+	if c.report != nil {
+		c.report(n)
+	}
+	return n, err
 }

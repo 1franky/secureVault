@@ -2,11 +2,24 @@
 
 Herramienta local-first para cifrar archivos y carpetas en Windows, macOS y Linux.
 
-> **Estado:** en diseño. Todavía no hay una versión utilizable y no debe usarse
-> para proteger información real.
+> **Estado:** en desarrollo. La CLI funciona, pero no debe usarse todavía como
+> única copia de información importante.
 
 - [Especificación técnica](SecureVault-Technical-Specification.md)
+- [Comandos](docs/cli.md)
 - [Arquitectura](docs/arquitectura.md)
+
+## Inicio rápido
+
+```bash
+go build -o bin/ ./cmd/securevault
+
+bin/securevault key generate                 # Crea tu identidad
+bin/securevault key backup -o respaldo.age   # Guárdalo en otro lugar
+bin/securevault encrypt ./MisDocumentos      # Crea MisDocumentos.svault
+bin/securevault verify ./MisDocumentos.svault
+bin/securevault decrypt ./MisDocumentos.svault
+```
 
 ## Desarrollo
 

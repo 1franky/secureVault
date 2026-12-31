@@ -141,6 +141,82 @@ func writeKey(ctx context.Context, dir, name string, data []byte, overwrite bool
 // contiene.
 func (v *Vault) Entries() []Entry { return slices.Clone(v.manifest.Entries) }
 
+// IsVault indica si dir parece un Vault.
+func IsVault(dir string) bool {
+	info, err := os.Stat(filepath.Join(dir, manifestName))
+	return err == nil && info.Mode().IsRegular()
+}
+
+// Mode indica con qué credenciales se puede abrir el Vault de dir.
+func Mode(dir string) (domain.Mode, error) {
+	if !IsVault(dir) {
+		return "", fmt.Errorf("%s: %w", dir, domain.ErrNotVault)
+	}
+	exists := func(name string) bool {
+		_, err := os.Stat(keyPath(dir, name))
+		return err == nil
+	}
+	switch identity, password := exists(identityKeyName), exists(passwordKeyName); {
+	case identity && password:
+		return domain.ModeBoth, nil
+	case identity:
+		return domain.ModeIdentity, nil
+	case password:
+		return domain.ModePassword, nil
+	default:
+		return "", fmt.Errorf("%s: faltan las claves protegidas: %w", dir, domain.ErrCorrupted)
+	}
+}
+
+// split separa las entradas en las ajenas a name y las que son name o están
+// dentro de él.
+func (v *Vault) split(name string) (others, matching []Entry) {
+	for _, e := range v.manifest.Entries {
+		if e.Path == name || strings.HasPrefix(e.Path, name+"/") {
+			matching = append(matching, e)
+		} else {
+			others = append(others, e)
+		}
+	}
+	return others, matching
+}
+
+// removeObjects elimina los objetos de entries, que ya no deben figurar en el
+// manifiesto. Si alguno no se puede borrar, queda sin referencia; véase Clean.
+func (v *Vault) removeObjects(entries []Entry) {
+	for _, e := range entries {
+		if !e.IsDir() {
+			_ = os.Remove(objectPath(v.dir, e.Object))
+		}
+	}
+}
+
+// Remove quita del Vault un archivo, o una carpeta con todo su contenido, y
+// devuelve cuántos archivos quitó.
+func (v *Vault) Remove(ctx context.Context, entryPath string) (int, error) {
+	count := 0
+	err := v.update(func() error {
+		kept, removed := v.split(entryPath)
+		if len(removed) == 0 {
+			return fmt.Errorf("%q: %w", entryPath, domain.ErrEntryNotFound)
+		}
+		next := *v.manifest
+		next.Entries = append([]Entry{}, kept...)
+		if err := writeManifest(ctx, v.dir, v.key, &next, true); err != nil {
+			return err
+		}
+		v.manifest = &next
+		v.removeObjects(removed)
+		for _, e := range removed {
+			if !e.IsDir() {
+				count++
+			}
+		}
+		return nil
+	})
+	return count, err
+}
+
 // ChangePassword reemplaza la contraseña sin volver a cifrar los objetos. El
 // Vault debe usar ya una contraseña.
 //

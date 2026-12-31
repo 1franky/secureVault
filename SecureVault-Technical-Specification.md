@@ -448,8 +448,7 @@ securevault decrypt ./foto.jpg.sv
 securevault verify ./MisFotos
 ```
 
-Los comandos exactos y sus flags se definirán en M05. Los ejemplos no
-deben interpretarse como una API ya implementada.
+Los comandos definitivos se describen en [docs/cli.md](docs/cli.md).
 
 Requisitos CLI: - Salida legible para humanos. - Opción de salida JSON
 para automatización. - Códigos de salida estables y documentados. -
