@@ -1,7 +1,6 @@
 package cloud
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -174,7 +173,7 @@ func (d Folder) Upload(ctx context.Context, dir string, replace bool) (UploadRep
 		for _, f := range list {
 			report.Bytes += f.Size
 		}
-		same, err := d.checkExisting(dir, dst, replace)
+		same, err := d.checkExisting(ctx, dir, dst, replace)
 		if err != nil {
 			return err
 		}
@@ -227,7 +226,7 @@ func (d Folder) prepare(dir, dst string) error {
 
 // checkExisting indica si en dst hay una copia de este mismo Vault. Nunca acepta
 // reemplazar algo que no sea un Vault.
-func (d Folder) checkExisting(dir, dst string, replace bool) (same bool, err error) {
+func (d Folder) checkExisting(ctx context.Context, dir, dst string, replace bool) (same bool, err error) {
 	info, err := os.Lstat(dst)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
@@ -241,9 +240,9 @@ func (d Folder) checkExisting(dir, dst string, replace bool) (same bool, err err
 	}
 	// La clave protegida se cifra con aleatoriedad: dos Vaults nunca comparten una.
 	for _, name := range []string{"keys/identity.age", "keys/password.age"} {
-		a, errA := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
-		b, errB := os.ReadFile(filepath.Join(dst, filepath.FromSlash(name)))
-		same = same || errA == nil && errB == nil && bytes.Equal(a, b)
+		a, errA := hashFile(ctx, filepath.Join(dir, filepath.FromSlash(name)))
+		b, errB := hashFile(ctx, filepath.Join(dst, filepath.FromSlash(name)))
+		same = same || errA == nil && errB == nil && a == b
 	}
 	idx, err := readIndex(dst)
 	complete := err == nil && idx.check(dst) == nil
@@ -343,7 +342,7 @@ func copyGroup(ctx context.Context, dir, dst string, list []*indexFile) (int, er
 }
 
 func copyFile(ctx context.Context, from, to string) (sum string, err error) {
-	in, err := os.Open(from)
+	in, err := files.Open(from)
 	if err != nil {
 		return "", err
 	}
@@ -357,7 +356,7 @@ func copyFile(ctx context.Context, from, to string) (sum string, err error) {
 }
 
 func hashFile(ctx context.Context, path string) (string, error) {
-	f, err := os.Open(path)
+	f, err := files.Open(path)
 	if err != nil {
 		return "", err
 	}
@@ -429,7 +428,7 @@ func newIndex(list []vault.File) *index {
 }
 
 func readIndex(dir string) (*index, error) {
-	f, err := os.Open(dir + indexExt)
+	f, err := files.Open(dir + indexExt)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("falta el índice de la copia: %w", domain.ErrCopyIncomplete)
 	}
