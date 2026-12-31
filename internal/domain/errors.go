@@ -60,6 +60,8 @@ var (
 	ErrCloudFull = errors.New("no queda espacio en Google Drive")
 	// ErrCloudUnavailable indica que la nube no respondió tras varios intentos.
 	ErrCloudUnavailable = errors.New("no se pudo conectar con Google Drive")
+	// ErrCopyConflict indica que la copia automática sobrescribiría cambios ajenos.
+	ErrCopyConflict = errors.New("la copia cambió desde la última vez; no se ha modificado")
 	// ErrCopyIncomplete indica que faltan archivos en una copia guardada en una carpeta.
 	ErrCopyIncomplete = errors.New("la copia está incompleta; puede que aún se esté sincronizando")
 )
