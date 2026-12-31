@@ -163,7 +163,7 @@ jobs:
         env:
           CLI: ${{ matrix.cli }}
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then unzip -q dist/securevault_*_"$CLI".zip; else tar -xzf dist/securevault_*_"$CLI".tar.gz; fi
+          if [ "$RUNNER_OS" = Windows ]; then pwsh -c "Expand-Archive dist/securevault_*_$CLI.zip ."; else tar -xzf dist/securevault_*_"$CLI".tar.gz; fi
           packaging/recovery.sh check securevault_*_"$CLI"/securevault* dist/datos-Linux.tar dist/datos-macOS.tar dist/datos-Windows.tar
 
   publish:
