@@ -1,12 +1,19 @@
 package vault
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"github.com/1franky/secureVault/internal/files"
 )
 
 // File es un archivo del formato de Vault. Path es relativa y usa "/".
@@ -67,7 +74,7 @@ func Export(dir string, fn func([]File) error) error {
 		_, err := Mode(dir)
 		return err
 	}
-	unlock, err := lock(filepath.Join(dir, lockName))
+	unlock, err := Lock(filepath.Join(dir, lockName))
 	if err != nil {
 		return err
 	}
@@ -78,3 +85,42 @@ func Export(dir string, fn func([]File) error) error {
 	}
 	return fn(list)
 }
+
+// Fingerprint identifica el estado del Vault de dir sin abrirlo: cambia con cada
+// modificación, porque el manifiesto se vuelve a cifrar.
+func Fingerprint(dir string) (string, error) {
+	list, err := Files(dir)
+	if err != nil {
+		return "", err
+	}
+	sums := map[string]string{}
+	for _, f := range list {
+		if IsObject(f.Path) {
+			continue
+		}
+		file, err := files.Open(filepath.Join(dir, filepath.FromSlash(f.Path)))
+		if err != nil {
+			return "", fmt.Errorf("leer Vault: %w", err)
+		}
+		h := sha256.New()
+		_, err = io.Copy(h, file)
+		_ = file.Close()
+		if err != nil {
+			return "", fmt.Errorf("leer Vault: %w", err)
+		}
+		sums[f.Path] = hex.EncodeToString(h.Sum(nil))
+	}
+	return FingerprintOf(sums), nil
+}
+
+// FingerprintOf calcula la huella con las sumas SHA-256 del manifiesto y las claves.
+func FingerprintOf(sums map[string]string) string {
+	h := sha256.New()
+	for _, path := range slices.Sorted(maps.Keys(sums)) {
+		_, _ = fmt.Fprintf(h, "%s %s\n", path, sums[path])
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// IsObject indica si path es un objeto, cuyo contenido nunca cambia.
+func IsObject(path string) bool { return strings.HasPrefix(path, objectsDir+"/") }

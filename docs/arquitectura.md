@@ -25,6 +25,7 @@ internal/files/        Lectura y publicación segura de archivos
 internal/vault/        Vaults: crear, añadir, restaurar y verificar
 packaging/             Iconos, instaladores y comprobación de versiones
 internal/cloud/        Copias en Google Drive y en carpetas sincronizadas
+internal/autocopy/     Copias automáticas de los Vaults elegidos
 ```
 
 Los demás paquetes de la especificación se crearán en la fase que los necesite.

@@ -143,6 +143,17 @@ func (s *Service) use(ctx context.Context, sized bool, fn func(context.Context, 
 	return s.contents(), nil
 }
 
+// modify es como use, para operaciones que cambian el Vault: detiene antes su copia
+// automática, que lo bloquea, y la programa después.
+func (s *Service) modify(ctx context.Context, fn func(context.Context, *vault.Vault) error) (VaultContents, error) {
+	defer s.copies.pause()()
+	contents, err := s.use(ctx, false, fn)
+	if err == nil {
+		s.copies.vaultChanged(contents.Path)
+	}
+	return contents, err
+}
+
 func (s *Service) contents() VaultContents {
 	c := VaultContents{VaultInfo: describe(s.openPath), Entries: []VaultEntry{}, Bytes: s.open.Size()}
 	for _, e := range s.open.Entries() {
@@ -164,7 +175,7 @@ type AddResult struct {
 // elemento que tenga el mismo nombre.
 func (s *Service) AddToVault(ctx context.Context, source string, replace bool) (AddResult, error) {
 	skipped := []string{}
-	contents, err := s.use(ctx, false, func(ctx context.Context, v *vault.Vault) error {
+	contents, err := s.modify(ctx, func(ctx context.Context, v *vault.Vault) error {
 		report, err := v.Add(ctx, source, replace)
 		skipped = append(skipped, report.Skipped...)
 		return err
@@ -174,7 +185,7 @@ func (s *Service) AddToVault(ctx context.Context, source string, replace bool) (
 
 // RemoveFromVault quita un elemento del Vault abierto de forma definitiva.
 func (s *Service) RemoveFromVault(ctx context.Context, entry string) (VaultContents, error) {
-	return s.use(ctx, false, func(ctx context.Context, v *vault.Vault) error {
+	return s.modify(ctx, func(ctx context.Context, v *vault.Vault) error {
 		_, err := v.Remove(ctx, entry)
 		return err
 	})
@@ -203,6 +214,6 @@ func (s *Service) ChangeVaultPassword(ctx context.Context, password string) erro
 	if err := domain.CheckNewPassword(password); err != nil {
 		return err
 	}
-	_, err := s.use(ctx, false, func(ctx context.Context, v *vault.Vault) error { return v.ChangePassword(ctx, password) })
+	_, err := s.modify(ctx, func(ctx context.Context, v *vault.Vault) error { return v.ChangePassword(ctx, password) })
 	return err
 }

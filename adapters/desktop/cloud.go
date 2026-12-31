@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/1franky/secureVault/internal/autocopy"
 	"github.com/1franky/secureVault/internal/cloud"
 	"github.com/1franky/secureVault/internal/files"
 	"github.com/1franky/secureVault/internal/vault"
@@ -127,12 +128,18 @@ func (s *Service) CloudUpload(ctx context.Context, folder, path string, replace 
 	}
 	ctx, done := s.start(ctx, total)
 	defer done()
+	defer s.copies.pause()()
 	c, err := cloud.Open(ctx, folder)
 	if err != nil {
 		return "", err
 	}
 	r, err := c.Upload(ctx, path, replace)
-	return r.Kept, err
+	if err != nil {
+		return "", err
+	}
+	// Si también se copia automáticamente, esto resuelve un posible conflicto.
+	s.copies.schedule(0, true, func(k autocopy.Key) bool { return k.Vault == path && k.Folder == folder })
+	return r.Kept, nil
 }
 
 // CloudDownload recupera una copia en output, que no debe existir, y la añade a la
@@ -150,6 +157,7 @@ func (s *Service) CloudDownload(ctx context.Context, folder, name, output string
 	}
 	ctx, done := s.start(ctx, v.Bytes)
 	defer done()
+	defer s.copies.pause()()
 	if err := c.Download(ctx, v, output); err != nil {
 		return err
 	}

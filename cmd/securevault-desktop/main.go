@@ -25,6 +25,7 @@ const eventDropped = "files-dropped"
 func init() {
 	application.RegisterEvent[desktop.Progress](desktop.EventProgress)
 	application.RegisterEvent[application.Void](desktop.EventLocked)
+	application.RegisterEvent[application.Void](desktop.EventAutoCopy)
 	application.RegisterEvent[[]string](eventDropped)
 }
 
@@ -76,5 +77,6 @@ func run() error {
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
 		app.Event.Emit(eventDropped, e.Context().DroppedFiles())
 	})
+	desktop.StartAutoCopies(service)
 	return app.Run()
 }

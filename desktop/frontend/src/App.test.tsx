@@ -51,6 +51,9 @@ beforeEach(() => {
     CloudUpload: vi.fn(async () => ""),
     CloudFolders: vi.fn(async () => ({ selected: "", places: [{ name: "iCloud Drive", path: "/icloud/SecureVault" }] })),
     SetCloudFolder: vi.fn(async () => {}),
+    AutoCopies: vi.fn(async () => []),
+    SetAutoCopy: vi.fn(async () => {}),
+    RetryAutoCopies: vi.fn(async () => {}),
   });
 });
 afterEach(cleanup);
@@ -69,6 +72,11 @@ async function openVault() {
   await click("Abrir v.svault");
   await click("Abrir");
   await screen.findByRole("heading", { name: "v.svault" });
+  // La vista empieza a escuchar los archivos soltados después de mostrarse.
+  await waitFor(() => {
+    expect(mocks.handlers["files-dropped"].length).toBe(2);
+    expect(document.querySelector("dialog[open]")).toBeNull();
+  });
 }
 
 test("cifra un archivo arrastrado e informa de lo omitido", async () => {
@@ -194,9 +202,34 @@ test("guarda copias en la carpeta de iCloud y avisa de lo que conserva", async (
   await click("Usar iCloud Drive");
   await screen.findByText("/icloud/SecureVault");
   expect(mocks.service.CloudVaults).toHaveBeenLastCalledWith("/icloud/SecureVault");
-  screen.getByText("Incompleta, o todavía se está sincronizando.");
+  await screen.findByText("Incompleta, o todavía se está sincronizando.");
   await click(/Guardar copia/);
   await click("Copiar v.svault");
   await screen.findByText(/se conserva como «v \(anterior\).svault»/);
   expect(mocks.service.CloudUpload).toHaveBeenCalledWith("/icloud/SecureVault", "/v.svault", false);
+});
+
+test("activa la copia automática y avisa de los conflictos", async () => {
+  const copy = { vault: "/v.svault", name: "v.svault", folder: "", state: "pending", code: "", message: "", time: null };
+  render(<App />);
+  await click("Nube");
+  await click("Activar para un Vault");
+  await click("Activar v.svault");
+  await waitFor(() => expect(mocks.service.SetAutoCopy).toHaveBeenCalledWith("/v.svault", "", true));
+
+  mocks.service.AutoCopies.mockResolvedValue([copy]);
+  emit("auto-copy", null);
+  await screen.findByText("Pendiente de copiar.");
+  expect(screen.queryByLabelText("Hay copias automáticas sin hacer")).toBeNull();
+
+  mocks.service.AutoCopies.mockResolvedValue([{ ...copy, state: "conflict" }]);
+  emit("auto-copy", null);
+  await screen.findByLabelText("Hay copias automáticas sin hacer");
+  await click("Reemplazar copia");
+  expect(mocks.service.CloudUpload).not.toHaveBeenCalled();
+  await click("Reemplazar");
+  await waitFor(() => expect(mocks.service.CloudUpload).toHaveBeenCalledWith("", "/v.svault", true));
+
+  await click("Desactivar la copia automática de v.svault");
+  await waitFor(() => expect(mocks.service.SetAutoCopy).toHaveBeenLastCalledWith("/v.svault", "", false));
 });

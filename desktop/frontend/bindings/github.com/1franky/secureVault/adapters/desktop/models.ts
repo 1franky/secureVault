@@ -14,6 +14,35 @@ export interface AddResult {
 }
 
 /**
+ * AutoCopy es una copia automática y su estado.
+ */
+export interface AutoCopy {
+    "vault": string;
+    "name": string;
+
+    /**
+     * Vacío si es Google Drive.
+     */
+    "folder": string;
+
+    /**
+     * pending, copying, ok, conflict o error.
+     */
+    "state": string;
+
+    /**
+     * Code y Message explican el estado error, como en MarshalError.
+     */
+    "code": string;
+    "message": string;
+
+    /**
+     * De la última copia; nulo si no hay ninguna.
+     */
+    "time": string | null;
+}
+
+/**
  * CloudFolders describe dónde se pueden guardar copias sin usar Google Drive.
  */
 export interface CloudFolders {

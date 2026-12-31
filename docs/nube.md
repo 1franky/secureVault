@@ -6,6 +6,8 @@ SecureVault puede guardar copias de Vaults ya cifrados en dos sitios. Es opciona
   Proton Drive. No necesita configuración; la aplicación de cada servicio la sube.
 - **[Google Drive](#google-drive)**, directamente, sin instalar su aplicación.
 
+Las copias se hacen a mano o con la [copia automática](#copia-automática).
+
 ## iCloud, Proton u otra carpeta
 
 En la aplicación, abre **Nube > iCloud, Proton u otra carpeta** y elige la carpeta. Si
@@ -43,6 +45,47 @@ de borrar otras.
 
 iCloud Drive se ha probado en macOS con archivos liberados del disco. Proton Drive e iCloud
 para Windows todavía no se han probado.
+
+## Copia automática
+
+Mantiene al día la copia de los Vaults que elijas. Está desactivada al principio.
+
+En la aplicación, abre **Nube**, elige el destino y pulsa **Activar para un Vault**. En la
+terminal:
+
+```bash
+securevault cloud auto enable MisFotos.svault --folder CARPETA   # Sin --folder, en Google Drive
+securevault cloud auto list                                      # Copias activadas y última fecha
+securevault cloud auto run                                       # Las pone todas al día ahora
+securevault cloud auto disable MisFotos.svault --folder CARPETA  # Conserva lo ya copiado
+```
+
+La aplicación y los comandos comparten la configuración.
+
+**Cuándo copia.** Mientras la aplicación está abierta: al iniciarla, unos segundos después
+de cada cambio que hagas en ella y cada 10 minutos por si hubo cambios desde la terminal.
+Si la cierras antes, lo pendiente se copia la próxima vez. Con la aplicación cerrada no se
+copia nada, salvo que programes `cloud auto run` en tu sistema.
+
+**Va en un solo sentido**, del equipo a la copia: nunca modifica tu Vault. No sincroniza
+equipos entre sí.
+
+**Lo que quites del Vault también se quita de la copia.** En Google Drive, la copia anterior
+va a la papelera; en una carpeta, solo se puede recuperar si el servicio lo permite. La
+copia automática no sustituye a una copia aparte de lo que no quieras perder.
+
+**Si la copia cambió desde otro sitio**, o ya había otra con ese nombre, no se toca y
+aparece un aviso. Puedes recuperarla aparte para ver qué contiene, o pulsar **Reemplazar
+copia** (`cloud upload --replace`) para que quede igual que tu Vault.
+
+**Si el Vault se mueve o se elimina**, la copia se conserva y se muestra el error.
+
+**Si falla**, por ejemplo sin conexión, se muestra el motivo y se reintenta cada 5 minutos.
+**Nube** aparece marcada en el menú mientras haya copias sin hacer.
+
+Puedes seguir usando el Vault: si lo modificas en la aplicación durante una copia, esta se
+interrumpe y se retoma después. Un comando que lo modifique en ese momento puede responder
+que el Vault está en uso; repítelo al terminar.
 
 ## Google Drive
 
@@ -167,9 +210,9 @@ límite de intentos. Usa una larga o protege el Vault solo con la identidad.
 
 ### Comportamiento
 
-- **Cada subida es una copia completa.** No hay sincronización: los cambios locales no
-  se envían solos y descargar nunca modifica un Vault existente.
-- **Reemplazar** sube primero la copia nueva y luego envía la anterior a la papelera
+- **Cada copia está completa.** Al reemplazarla, los archivos que no cambiaron se copian
+  dentro de Drive, sin volver a subirlos. Descargar nunca modifica un Vault existente.
+- **Reemplazar** prepara primero la copia nueva y luego envía la anterior a la papelera
   de Drive, donde Google la conserva 30 días.
 - **Subidas interrumpidas:** la copia aparece como incompleta y no se puede descargar.
   Repite la misma subida y se aprovecha lo que ya había llegado.
@@ -200,4 +243,6 @@ SecureVault en las [conexiones de tu cuenta](https://myaccount.google.com/connec
 - iCloud y Proton se usan mediante su carpeta local: no piden credenciales a SecureVault y
   sirve cualquier servicio que funcione igual.
 - El índice de una copia está fuera del Vault y no forma parte de su formato.
+- La copia automática (`internal/autocopy`) compara una huella del manifiesto y las claves
+  con la de la última copia. Así detecta cambios sin abrir el Vault ni pedir credenciales.
 - Las pruebas de Google Drive usan un servidor simulado en `internal/cloud/cloudtest`.

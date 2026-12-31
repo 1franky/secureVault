@@ -27,6 +27,13 @@ export function AddToVault(source: string, replace: boolean): $CancellablePromis
 }
 
 /**
+ * AutoCopies devuelve las copias automáticas y su estado.
+ */
+export function AutoCopies(): $CancellablePromise<$models.AutoCopy[] | null> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.AutoCopies");
+}
+
+/**
  * BackupIdentity guarda en path un respaldo protegido con contraseña.
  */
 export function BackupIdentity(name: string, path: string, password: string): $CancellablePromise<void> {
@@ -182,6 +189,21 @@ export function RemoveFromVault(entry: string): $CancellablePromise<$models.Vaul
  */
 export function RestoreVault(output: string): $CancellablePromise<void> {
     return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.RestoreVault", output);
+}
+
+/**
+ * RetryAutoCopies vuelve a intentar ahora las copias con fallos o conflictos.
+ */
+export function RetryAutoCopies(): $CancellablePromise<void> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.RetryAutoCopies");
+}
+
+/**
+ * SetAutoCopy activa o desactiva la copia automática de un Vault en folder, o en Google
+ * Drive si está vacío. Al desactivarla se conserva lo ya copiado.
+ */
+export function SetAutoCopy(path: string, folder: string, enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByName("github.com/1franky/secureVault/adapters/desktop.Service.SetAutoCopy", path, folder, enabled);
 }
 
 /**

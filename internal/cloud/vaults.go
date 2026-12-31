@@ -148,7 +148,14 @@ func (c *Client) Upload(ctx context.Context, dir string, replace bool) (UploadRe
 				return err
 			}
 		}
-		if report.Resumed, err = c.fill(ctx, dir, folder, list); err != nil {
+		// Lo que no cambió se copia dentro de Drive, sin volver a subirlo.
+		previous := map[string][]remoteFile{}
+		if len(complete) > 0 {
+			if previous, _, err = c.children(ctx, complete[0].id); err != nil {
+				return err
+			}
+		}
+		if report.Resumed, err = c.fill(ctx, dir, folder, list, previous); err != nil {
 			return err
 		}
 		report.Files = len(list)
@@ -168,6 +175,51 @@ func (c *Client) Upload(ctx context.Context, dir string, replace bool) (UploadRe
 		return nil
 	})
 	return report, err
+}
+
+// Refresh cumple Store.
+func (c *Client) Refresh(ctx context.Context, dir string) (UploadReport, error) {
+	return c.Upload(ctx, dir, true)
+}
+
+// State cumple Store. Las subidas interrumpidas no cuentan: Upload las retoma.
+func (c *Client) State(ctx context.Context, name string) (State, error) {
+	all, err := c.vaults(ctx)
+	if err != nil {
+		return State{}, err
+	}
+	for _, v := range all {
+		if v.Name != name || !v.Complete {
+			continue
+		}
+		sums := map[string]string{}
+		top, err := c.list(ctx, "'"+v.id+"' in parents")
+		if err != nil {
+			return State{}, err
+		}
+		for _, f := range top {
+			if f.MimeType != folderType {
+				if vault.IsFormatFile(f.Name) {
+					sums[f.Name] = f.SHA256
+				}
+				continue
+			}
+			if f.Name != "keys" {
+				continue
+			}
+			keys, err := c.list(ctx, "'"+f.ID+"' in parents")
+			if err != nil {
+				return State{}, err
+			}
+			for _, k := range keys {
+				if path := "keys/" + k.Name; vault.IsFormatFile(path) {
+					sums[path] = k.SHA256
+				}
+			}
+		}
+		return State{Exists: true, Complete: true, Fingerprint: vault.FingerprintOf(sums)}, nil
+	}
+	return State{}, nil
 }
 
 func (c *Client) root(ctx context.Context) (string, error) {
@@ -207,8 +259,9 @@ func (c *Client) children(ctx context.Context, folder string) (found map[string]
 	return found, dirs, nil
 }
 
-// fill deja en folder exactamente los archivos de list y devuelve cuántos estaban ya.
-func (c *Client) fill(ctx context.Context, dir, folder string, list []vault.File) (int, error) {
+// fill deja en folder exactamente los archivos de list y devuelve cuántos no hubo que
+// subir, porque ya estaban ahí o en la copia previous.
+func (c *Client) fill(ctx context.Context, dir, folder string, list []vault.File, previous map[string][]remoteFile) (int, error) {
 	remote, dirs, err := c.children(ctx, folder)
 	if err != nil {
 		return 0, err
@@ -258,16 +311,21 @@ func (c *Client) fill(ctx context.Context, dir, folder string, list []vault.File
 				return err
 			}
 		}
+		sub, name := "", f.Path
+		if before, after, ok := strings.Cut(f.Path, "/"); ok {
+			sub, name = before, after
+		}
+		for _, old := range previous[f.Path] {
+			if !ready && old.Size == f.Size && old.SHA256 == sum {
+				ready = c.duplicate(ctx, old, name, dirs[sub])
+			}
+		}
 		if ready {
 			mu.Lock()
 			resumed++
 			mu.Unlock()
 			report(f.Size)
 			return nil
-		}
-		sub, name := "", f.Path
-		if before, after, ok := strings.Cut(f.Path, "/"); ok {
-			sub, name = before, after
 		}
 		if err := c.upload(ctx, file, f.Size, sum, name, dirs[sub], report); err != nil {
 			return fmt.Errorf("subir %s: %w", f.Path, err)

@@ -410,3 +410,41 @@ func TestCloudFolderCommands(t *testing.T) {
 		t.Errorf("carpeta inexistente: código = %d", r.exit)
 	}
 }
+
+func TestCloudAutoCommands(t *testing.T) {
+	keyring.MockInit()
+	dir := t.TempDir()
+	t.Chdir(dir)
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "AppData"} {
+		t.Setenv(name, dir)
+	}
+	ok(t, []string{pass1}, "vault", "create", "Fotos", "--mode", "password")
+	ok(t, nil, "cloud", "auto", "enable", "Fotos.svault", "--folder", "copias")
+	if r := run(t, nil, "cloud", "auto", "enable", "nada.svault"); r.exit != 7 {
+		t.Errorf("Vault inexistente: código = %d", r.exit)
+	}
+	if r := ok(t, nil, "cloud", "auto", "run"); !strings.Contains(r.out, ": copiado") {
+		t.Errorf("primera copia = %q", r.out)
+	}
+	if r := ok(t, nil, "cloud", "auto", "run"); !strings.Contains(r.out, "ya estaba al día") {
+		t.Errorf("sin cambios = %q", r.out)
+	}
+	if r := ok(t, nil, "cloud", "auto", "list", "--json"); !strings.Contains(r.out, "Fotos.svault") || strings.Contains(r.out, `"time":null`) {
+		t.Errorf("lista = %q", r.out)
+	}
+	// Otro Vault ocupa el lugar de la copia.
+	if err := os.RemoveAll("copias"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir("copias", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ok(t, []string{pass1}, "vault", "create", "copias/Fotos", "--mode", "password")
+	if r := run(t, nil, "cloud", "auto", "run"); r.exit != 5 {
+		t.Errorf("conflicto: código = %d", r.exit)
+	}
+	ok(t, nil, "cloud", "auto", "disable", "Fotos.svault", "--folder", "copias")
+	if r := run(t, nil, "cloud", "auto", "disable", "Fotos.svault", "--folder", "copias"); r.exit != 7 {
+		t.Errorf("ya desactivada: código = %d", r.exit)
+	}
+}

@@ -28,6 +28,20 @@ type Store interface {
 	Find(ctx context.Context, name string) (Vault, error)
 	Upload(ctx context.Context, dir string, replace bool) (UploadReport, error)
 	Download(ctx context.Context, v Vault, dst string) error
+	// State describe la copia llamada name.
+	State(ctx context.Context, name string) (State, error)
+	// Refresh actualiza la copia de dir o la crea si no existe. A diferencia de Upload,
+	// no vuelve a leer lo que ya estaba copiado y no cambió.
+	Refresh(ctx context.Context, dir string) (UploadReport, error)
+}
+
+// State es el estado de una copia.
+type State struct {
+	Exists   bool
+	Complete bool
+	// Fingerprint coincide con vault.Fingerprint del Vault copiado. Está vacía si no se
+	// puede determinar.
+	Fingerprint string
 }
 
 // Open devuelve el almacén de copias de folder, o Google Drive si está vacío.
@@ -159,6 +173,45 @@ func (d Folder) Find(ctx context.Context, name string) (Vault, error) {
 // que la mantiene utilizable si se interrumpe. Si no se puede demostrar que es el mismo
 // Vault, la copia anterior se conserva con otro nombre.
 func (d Folder) Upload(ctx context.Context, dir string, replace bool) (UploadReport, error) {
+	return d.upload(ctx, dir, replace, nil)
+}
+
+// Refresh cumple Store.
+func (d Folder) Refresh(ctx context.Context, dir string) (UploadReport, error) {
+	known := map[string]indexFile{}
+	if idx, err := readIndex(filepath.Join(string(d), filepath.Base(dir))); err == nil {
+		for _, f := range idx.Files {
+			if vault.IsObject(f.Path) {
+				known[f.Path] = f
+			}
+		}
+	}
+	return d.upload(ctx, dir, true, known)
+}
+
+// State cumple Store.
+func (d Folder) State(_ context.Context, name string) (State, error) {
+	dir := filepath.Join(string(d), name)
+	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+		return State{}, nil
+	} else if err != nil {
+		return State{}, err
+	}
+	s := State{Exists: true}
+	if !vault.IsVault(dir) {
+		return s, nil
+	}
+	var err error
+	if s.Fingerprint, err = vault.Fingerprint(dir); err != nil {
+		return s, err
+	}
+	idx, err := readIndex(dir)
+	s.Complete = err == nil && idx.check(dir) == nil
+	return s, nil
+}
+
+// upload copia dir. known contiene los objetos de la copia que no hace falta releer.
+func (d Folder) upload(ctx context.Context, dir string, replace bool, known map[string]indexFile) (UploadReport, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return UploadReport{}, err
@@ -179,7 +232,7 @@ func (d Folder) Upload(ctx context.Context, dir string, replace bool) (UploadRep
 		}
 		if same {
 			return vault.Export(dst, func(old []vault.File) error {
-				report.Resumed, err = update(ctx, dir, dst, list, old)
+				report.Resumed, err = update(ctx, dir, dst, list, old, known)
 				return err
 			})
 		}
@@ -271,11 +324,11 @@ func create(ctx context.Context, dir, dst string, list []vault.File) error {
 // update deja en dst el contenido de dir y devuelve cuántos archivos ya estaban. El
 // manifiesto se cambia cuando sus objetos ya están, y lo que sobra se elimina después:
 // en todo momento hay un Vault válido.
-func update(ctx context.Context, dir, dst string, list, old []vault.File) (int, error) {
+func update(ctx context.Context, dir, dst string, list, old []vault.File, known map[string]indexFile) (int, error) {
 	idx := newIndex(list)
 	kept := 0
 	for _, step := range []func(string) bool{
-		func(p string) bool { return strings.HasPrefix(p, "objects/") },
+		vault.IsObject,
 		func(p string) bool { return strings.HasPrefix(p, "keys/") },
 		func(p string) bool { return !strings.Contains(p, "/") },
 	} {
@@ -285,7 +338,7 @@ func update(ctx context.Context, dir, dst string, list, old []vault.File) (int, 
 				group = append(group, &idx.Files[i])
 			}
 		}
-		n, err := copyGroup(ctx, dir, dst, group)
+		n, err := copyGroup(ctx, dir, dst, group, known)
 		if err != nil {
 			return 0, err
 		}
@@ -306,24 +359,30 @@ func copyFiles(ctx context.Context, dir, dst string, list []indexFile) (int, err
 	for i := range list {
 		group[i] = &list[i]
 	}
-	return copyGroup(ctx, dir, dst, group)
+	return copyGroup(ctx, dir, dst, group, nil)
 }
 
 // copyGroup copia los archivos que falten en dst, anota sus sumas y devuelve cuántos ya
 // estaban.
-func copyGroup(ctx context.Context, dir, dst string, list []*indexFile) (int, error) {
+func copyGroup(ctx context.Context, dir, dst string, list []*indexFile, known map[string]indexFile) (int, error) {
 	report := reporter(ctx)
 	ctx = files.WithProgress(ctx, func(n int) { report(int64(n)) })
 	var mu sync.Mutex
 	kept := 0
 	err := parallel(ctx, list, func(ctx context.Context, f *indexFile) error {
 		from, to := filepath.Join(dir, filepath.FromSlash(f.Path)), filepath.Join(dst, filepath.FromSlash(f.Path))
-		// Se lee la copia existente para reparar también la que esté dañada.
 		if info, err := os.Lstat(to); err == nil && info.Mode().IsRegular() && info.Size() == f.Size {
-			a, errA := hashFile(ctx, from)
-			b, errB := hashFile(ctx, to)
-			if errA == nil && errB == nil && a == b {
-				f.SHA256 = a
+			sum := ""
+			if k, ok := known[f.Path]; ok && k.Size == f.Size {
+				sum = k.SHA256
+			} else if a, err := hashFile(ctx, from); err == nil {
+				// Se lee la copia existente para reparar también la que esté dañada.
+				if b, err := hashFile(ctx, to); err == nil && a == b {
+					sum = a
+				}
+			}
+			if sum != "" {
+				f.SHA256 = sum
 				report(f.Size)
 				mu.Lock()
 				kept++

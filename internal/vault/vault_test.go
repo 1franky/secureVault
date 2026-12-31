@@ -387,7 +387,7 @@ func TestStaleHandleKeepsChanges(t *testing.T) {
 
 func TestBusy(t *testing.T) {
 	v, _ := newVault(t)
-	unlock, err := lock(filepath.Join(v.dir, lockName))
+	unlock, err := Lock(filepath.Join(v.dir, lockName))
 	if err != nil {
 		t.Fatal(err)
 	}
