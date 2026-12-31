@@ -26,6 +26,7 @@ internal/vault/        Vaults: crear, añadir, restaurar y verificar
 packaging/             Iconos, instaladores y comprobación de versiones
 internal/cloud/        Copias en Google Drive y en carpetas sincronizadas
 internal/autocopy/     Copias automáticas de los Vaults elegidos
+internal/replica/      Fusión de cambios entre equipos (aún sin usar)
 ```
 
 Los demás paquetes de la especificación se crearán en la fase que los necesite.
@@ -64,5 +65,8 @@ GUI ni nube.
 | React | 19.3.1 | M06 |
 | TypeScript | 5.9.3 | M06 |
 | `golang.org/x/oauth2` | v0.38.0 | M07 |
+| `golang.org/x/text` | v0.42.0 | Sincronización |
 
-Las dependencias se añaden a `go.mod` cuando el código empieza a usarlas.
+Las dependencias se añaden a `go.mod` cuando el código empieza a usarlas. `x/text` permite
+reconocer nombres que macOS o Windows consideran iguales («Canción» con distinta
+codificación de la «ó», o «Foto» y «foto»); la biblioteca estándar no lo ofrece.
