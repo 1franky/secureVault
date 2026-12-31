@@ -2,10 +2,108 @@
 
 Herramienta local-first para cifrar archivos y carpetas en Windows, macOS y Linux.
 
-> **Estado:** en diseño. Todavía no hay una versión utilizable y no debe usarse
-> para proteger información real.
+> **Estado:** en desarrollo. La CLI funciona, pero no debe usarse todavía como
+> única copia de información importante.
 
 - [Especificación técnica](SecureVault-Technical-Specification.md)
+- [Comandos](docs/cli.md)
+- [Arquitectura](docs/arquitectura.md)
+
+## Inicio rápido
+
+```bash
+go build -o bin/ ./cmd/securevault
+
+bin/securevault key generate                 # Crea tu identidad
+bin/securevault key backup -o respaldo.age   # Guárdalo en otro lugar
+bin/securevault encrypt ./MisDocumentos      # Crea MisDocumentos.svault
+bin/securevault verify ./MisDocumentos.svault
+bin/securevault decrypt ./MisDocumentos.svault
+```
+
+## Comandos
+
+Los ejemplos suponen que `securevault` está en tu `PATH`; si no, usa
+`bin/securevault`. Todos los comandos admiten `--help`.
+
+### Identidades
+
+```bash
+securevault key generate                        # Crea la identidad "default"
+securevault key generate --name trabajo         # Crea otra con nombre
+securevault key generate --file identidad.age   # En un archivo, sin usar el almacén del sistema
+securevault key list                            # Muestra las guardadas
+securevault key backup -o respaldo.age          # Respaldo protegido con contraseña
+securevault key import respaldo.age             # Recupera un respaldo
+```
+
+### Cifrar
+
+```bash
+securevault encrypt foto.jpg                    # Crea foto.jpg.sv
+securevault encrypt foto.jpg --mode password    # Con contraseña en lugar de identidad
+securevault encrypt foto.jpg -o copia.sv        # Elige el destino
+securevault encrypt foto.jpg --overwrite        # Reemplaza foto.jpg.sv si existe
+securevault encrypt MisDocumentos               # Una carpeta crea MisDocumentos.svault
+securevault encrypt MisDocumentos --mode both   # Se abre con identidad o con contraseña
+```
+
+El original nunca se modifica ni se elimina.
+
+### Descifrar y verificar
+
+```bash
+securevault decrypt foto.jpg.sv                 # Recupera foto.jpg
+securevault decrypt foto.jpg.sv -o otra.jpg     # Elige el destino
+securevault decrypt MisDocumentos.svault        # Restaura en MisDocumentos-restaurado
+securevault verify foto.jpg.sv                  # Comprueba sin escribir el contenido
+securevault verify MisDocumentos.svault
+```
+
+### Vaults
+
+```bash
+securevault vault create MisFotos                              # Crea MisFotos.svault vacío
+securevault vault add MisFotos.svault foto.jpg Viaje           # Añade archivos o carpetas
+securevault vault add MisFotos.svault Viaje --replace          # Sustituye lo que ya existe
+securevault vault inspect MisFotos.svault                      # Muestra el contenido
+securevault vault remove MisFotos.svault Viaje/a.jpg           # Quita un elemento
+securevault vault password MisFotos.svault                     # Cambia la contraseña (password y both)
+securevault vault clean MisFotos.svault                        # Elimina restos de operaciones interrumpidas
+securevault vault list                                         # Vaults de la carpeta actual
+```
+
+### Diagnóstico
+
+```bash
+securevault doctor                              # Revisa el almacén de claves y busca temporales
+securevault version
+```
+
+### Opciones frecuentes
+
+| Opción | Función |
+|---|---|
+| `--identity NOMBRE` | Usa una identidad distinta de `default` |
+| `--identity-file ARCHIVO` | Usa un respaldo en lugar del almacén del sistema |
+| `--with identity` o `--with password` | Elige con qué abrir un Vault `both` |
+| `--password-stdin` | Lee las contraseñas de la entrada estándar, para scripts |
+| `--json` | Muestra el resultado en JSON |
+| `--yes` | Omite la confirmación en `vault remove` y `vault clean` |
+
+Los códigos de salida y el resto de detalles están en [docs/cli.md](docs/cli.md).
+
+## Desarrollo
+
+Requiere Go 1.27 o posterior. Con la configuración predeterminada, Go descarga
+la versión exacta fijada en `go.mod`.
+
+```bash
+go run ./cmd/securevault version
+gofmt -l .
+go vet ./...
+go test -race ./...
+```
 
 ## Flujo de ramas
 
