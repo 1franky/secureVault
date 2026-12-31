@@ -3,12 +3,12 @@ package application
 import (
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/1franky/secureVault/internal/crypto"
 	"github.com/1franky/secureVault/internal/domain"
+	"github.com/1franky/secureVault/internal/files"
 )
 
 // Extensiones de los datos cifrados.
@@ -47,7 +47,7 @@ func DecryptOutput(source string, isVault bool) (string, bool) {
 
 // FileMode indica con qué credencial se abre un archivo cifrado individual.
 func FileMode(path string) (domain.Mode, error) {
-	f, err := os.Open(path)
+	f, err := files.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("abrir archivo: %w", err)
 	}

@@ -112,7 +112,7 @@ func open(dir, keyName string, unwrap func([]byte) (*crypto.Identity, error)) (*
 }
 
 func readKey(dir, name string) ([]byte, error) {
-	f, err := os.Open(keyPath(dir, name))
+	f, err := files.Open(keyPath(dir, name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("este Vault no tiene %s: %w", name, domain.ErrCredentialMismatch)
 	}

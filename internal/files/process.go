@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/1franky/secureVault/internal/domain"
 )
@@ -36,14 +37,15 @@ func Process(ctx context.Context, src, dst string, overwrite bool, transform fun
 		return fmt.Errorf("%s: %w", dst, domain.ErrSameFile)
 	}
 	return Write(ctx, dst, overwrite, func(w io.Writer) error {
-		if err := transform(w, ContextReader(ctx, in)); err != nil {
+		counted := &countingReader{r: in}
+		if err := transform(w, ContextReader(ctx, counted)); err != nil {
 			return err
 		}
 		after, err := in.Stat()
 		if err != nil {
 			return fmt.Errorf("comprobar origen: %w", err)
 		}
-		if after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
+		if counted.n != before.Size() || after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
 			return fmt.Errorf("%s: %w", src, domain.ErrSourceChanged)
 		}
 		return nil
@@ -95,7 +97,7 @@ func openSource(path string) (*os.File, fs.FileInfo, error) {
 	if !info.Mode().IsRegular() {
 		return nil, nil, fmt.Errorf("%s: %w", path, domain.ErrNotRegularFile)
 	}
-	f, err := os.Open(path)
+	f, err := Open(path)
 	if err != nil {
 		return nil, nil, fmt.Errorf("abrir origen: %w", err)
 	}
@@ -104,6 +106,52 @@ func openSource(path string) (*os.File, fs.FileInfo, error) {
 		return nil, nil, fmt.Errorf("abrir origen: %w", err)
 	}
 	return f, info, nil
+}
+
+// openAttempts limita las veces que se abre un archivo cuyo contenido no aparece.
+const openAttempts = 20
+
+// readFirst es variable solo para las pruebas.
+var readFirst = func(f *os.File) (int, error) { return f.ReadAt(make([]byte, 1), 0) }
+
+// Open abre un archivo regular para leerlo cuando su contenido ya está disponible.
+//
+// En carpetas sincronizadas, el archivo puede estar solo en la nube. macOS lo descarga
+// al leerlo, pero esa primera lectura puede indicar el fin del archivo sin entregar
+// nada; hay que volver a abrirlo para obtener el contenido.
+func Open(path string) (*os.File, error) {
+	for attempt := 1; ; attempt++ {
+		f, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		info, err := f.Stat()
+		if err == nil && info.Mode().IsRegular() && info.Size() > 0 {
+			_, err = readFirst(f)
+		}
+		if err == nil {
+			return f, nil
+		}
+		_ = f.Close()
+		if !errors.Is(err, io.EOF) {
+			return nil, err
+		}
+		if attempt == openAttempts {
+			return nil, fmt.Errorf("%s: el contenido no está disponible en este equipo: %w", path, io.ErrUnexpectedEOF)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+type countingReader struct {
+	r io.Reader
+	n int64
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
 }
 
 // checkDestination descarta pronto los destinos no válidos, antes de procesar un
