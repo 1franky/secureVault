@@ -1,7 +1,9 @@
-# Sincronización entre equipos: propuesta
+# Sincronización entre equipos
 
-> **Estado: propuesta pendiente de aprobación.** Nada de esto está implementado. Hoy
-> existe la [copia automática](nube.md#copia-automática), que va en un solo sentido.
+> **Estado: diseño aprobado, en desarrollo.** Existe el motor de fusión
+> (`internal/replica`), pero todavía no se puede usar: faltan las carpetas, los comandos y
+> la aplicación. Hoy existe la [copia automática](nube.md#copia-automática), que va en un
+> solo sentido.
 
 ## Resumen
 
@@ -14,9 +16,9 @@ los demás.
 - **Las eliminaciones se pueden deshacer durante 30 días**, y las masivas se confirman.
 - El formato del Vault no cambia y no se añade criptografía nueva.
 
-## Decisiones que hay que tomar
+## Decisiones tomadas
 
-| # | Pregunta | Recomendación |
+| # | Pregunta | Decisión |
 |---|---|---|
 | 1 | ¿Cuándo se sincroniza? Hace falta la clave del Vault | Con identidad, mientras la aplicación esté abierta. Solo con contraseña, mientras el Vault esté abierto: no se guarda la contraseña |
 | 2 | ¿Cuándo pedir confirmación por una eliminación grande? | Si afecta a más de 20 archivos o a más de la mitad del Vault |
@@ -81,7 +83,13 @@ elimina la principal, la otra recupera el nombre original.
 
 Los nombres se calculan a partir de las versiones y no se guardan, para que todos los equipos
 muestren lo mismo. También se tratan como conflicto los nombres que solo se distinguen por
-mayúsculas o por la forma de codificar los acentos.
+mayúsculas o por la forma de codificar los acentos. En las carpetas se reúne el contenido
+bajo un solo nombre. Si uno añade un archivo y otro una carpeta con el mismo nombre, lo
+conserva la carpeta.
+
+Dos archivos con el mismo contenido y el mismo nombre se muestran como uno solo, y un objeto
+que figura en dos rutas se muestra una vez. Así, unirse con una copia que ya contiene
+conflictos no los duplica.
 
 ### Comprobación previa
 
@@ -95,8 +103,14 @@ lecturas atrasadas, relojes incorrectos y equipos restaurados de un respaldo:
 | Igual, sin renovar la identidad del equipo | 83 176 | 0 | 9 573 | 3 766 |
 | Un contador por equipo y una copia de la versión perdedora | 50 500 | 44 | 37 | No medido |
 
-La última era la idea inicial y se descartó por este resultado. Esto comprueba la regla, no
-el programa: el código necesitará las mismas pruebas.
+La última era la idea inicial y se descartó por este resultado. Esa tabla comprueba la
+regla, no el programa. El motor tiene su propia simulación, que además añade carpetas,
+nombres que se confunden y contenidos iguales. Se ejecuta con las demás pruebas, y se pueden
+pedir más ensayos:
+
+```bash
+go test ./internal/replica -args -trials 200000 -seed 1
+```
 
 ## Cómo sincroniza un equipo
 
@@ -106,11 +120,13 @@ el programa: el código necesitará las mismas pruebas.
 3. Comprueba que estén todos los objetos que necesita. Si falta alguno, conserva lo que tiene
    y espera.
 4. Descarga los objetos y comprueba su contenido con la suma SHA-256 del estado.
-5. Reemplaza el manifiesto local de una vez, con el Vault bloqueado.
-6. Guarda el estado local, sube los objetos nuevos y, al final, publica `state.sv`.
+5. Guarda el estado nuevo como pendiente, junto con el anterior.
+6. Reemplaza el manifiesto local de una vez, con el Vault bloqueado, y confirma el estado.
+7. Sube los objetos nuevos y, al final, publica `state.sv`.
 
-Todos los pasos se pueden repetir. Si se interrumpe entre el 5 y el 6, la siguiente vez
-encuentra contenidos iguales y no crea conflictos.
+Todos los pasos se pueden repetir. Si se interrumpe entre el 5 y el 6, la siguiente vez el
+manifiesto indica cuál de los dos estados vale. Compararlo solo con el anterior haría pasar
+por cambios locales lo que se acababa de recibir.
 
 ## Protección de los datos
 
@@ -173,7 +189,7 @@ que difiera se conserva como conflicto.
 
 Cada una tendría su propio PR y se probaría antes de seguir:
 
-1. **Motor de fusión**, sin nube, con pruebas aleatorias como las del modelo.
+1. **Motor de fusión**, sin nube, con pruebas aleatorias como las del modelo. Hecho.
 2. **Carpetas y comandos**, con interrupciones en cada paso y dos equipos con iCloud real.
 3. **Aplicación:** estado, conflictos, confirmaciones y eliminados recientemente.
 4. **Google Drive.**
