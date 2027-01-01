@@ -193,16 +193,44 @@ func TestRemovedAndPrune(t *testing.T) {
 	if len(removed) != 1 || removed[Dot{"a", 1}].Entry.SHA256 != "1" || len(s["d"].Removed) != 0 {
 		t.Fatalf("eliminados: %v", s)
 	}
-	if got := s.Prune(day); len(got["x"].Removed) != 1 {
-		t.Error("olvida antes de tiempo")
-	}
-	pruned := s.Prune(day.Add(time.Second))
+	pruned := s.Prune(func(v Removed) bool { return v.Entry.Path == "x" })
 	if len(pruned["x"].Removed) != 0 || len(s["x"].Removed) != 1 {
 		t.Error("Prune no olvida o modifica el original")
 	}
 	// Un equipo atrasado no hace que reaparezca.
 	if got := Merge(start(file("x", "1", 0), folder("d")), pruned); len(got.View()) != 0 {
 		t.Errorf("reaparece: %q", show(got))
+	}
+}
+
+func TestRecover(t *testing.T) {
+	base := start(file("x", "1", 0))
+	s := Sync(base, nil, []vault.Entry{file("x", "2", 1)}, mac, day)
+	old := s.Recoverable()
+	if len(old) != 1 || old[0].Entry.SHA256 != "1" {
+		t.Fatalf("recuperables: %v", old)
+	}
+	s = s.Recover(old[0], windows)
+	if got := show(s); !slices.Equal(got, []string{"x=2", "x (conflicto de Portátil 2026-12-31)=1"}) {
+		t.Errorf("se ve %q", got)
+	}
+	if left := s.Recoverable(); len(left) != 0 {
+		t.Errorf("sigue como recuperable: %v", left)
+	}
+	checkView(t, s)
+}
+
+// Un equipo repuesto desde una copia no elimina lo que le falta.
+func TestRejoin(t *testing.T) {
+	x, y, z := file("x", "1", 0), file("y", "1", 0), file("z", "3", 0)
+	s := Sync(start(x), nil, []vault.Entry{file("x", "2", 1), y}, mac, day)
+	old := []vault.Entry{x, z} // z es nuevo: nadie lo conoce.
+	if got := show(Rejoin([]State{s}, old, windows, true, day)); !slices.Equal(got, []string{"x=2", "y=1", "z=3"}) {
+		t.Errorf("sin lo retirado se ve %q", got)
+	}
+	want := []string{"x=2", "x (conflicto de Portátil 2026-12-31)=1", "y=1", "z=3"}
+	if got := show(Rejoin([]State{s}, old, windows, false, day)); !slices.Equal(got, want) {
+		t.Errorf("se ve %q; quiero %q", got, want)
 	}
 }
 
@@ -334,18 +362,6 @@ func (m *machine) entries() []vault.Entry {
 	return slices.SortedFunc(maps.Values(m.local), func(a, b vault.Entry) int { return strings.Compare(a.Path, b.Path) })
 }
 
-func liveObjects(s State) map[string]bool {
-	out := map[string]bool{}
-	for _, r := range s {
-		for _, v := range r.Live {
-			if !v.Entry.IsDir() {
-				out[v.Entry.Object] = true
-			}
-		}
-	}
-	return out
-}
-
 // TestSimulation comprueba con equipos, cambios y retrasos al azar que todos
 // acaban viendo lo mismo, que nada se pierde y que lo eliminado no reaparece.
 // Para repetir más ensayos: go test ./internal/replica -args -trials 200000.
@@ -435,7 +451,7 @@ func simulate(t *testing.T, n uint64) (conflict bool) {
 	}
 	checkView(t, final)
 
-	live, visible := liveObjects(final), map[string]bool{}
+	live, visible := final.Objects(), map[string]bool{}
 	for _, item := range final.View() {
 		conflict = conflict || item.Conflict
 		for _, ref := range item.refs {

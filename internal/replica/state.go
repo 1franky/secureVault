@@ -100,18 +100,16 @@ func mergeRecord(a, b Record) Record {
 	return out
 }
 
-// Prune olvida las versiones retiradas antes de limit, que dejan de poder
+// Prune olvida las versiones retiradas que indique drop, que dejan de poder
 // recuperarse. Que se eliminaron se sigue recordando.
-func (s State) Prune(limit time.Time) State {
+func (s State) Prune(drop func(Removed) bool) State {
 	out := maps.Clone(s)
 	for path, r := range s {
-		old := func(_ Dot, v Removed) bool { return v.At.Before(limit) }
 		for d, v := range r.Removed {
-			if old(d, v) {
-				c := r.clone()
-				maps.DeleteFunc(c.Removed, old)
+			if drop(v) {
+				c := out[path].clone()
+				delete(c.Removed, d)
 				out[path] = c
-				break
 			}
 		}
 	}

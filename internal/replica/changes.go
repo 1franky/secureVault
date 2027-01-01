@@ -1,6 +1,10 @@
 package replica
 
 import (
+	"cmp"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/1franky/secureVault/internal/vault"
@@ -40,12 +44,7 @@ func Sync(base State, others []State, local []vault.Entry, device Device, now ti
 		}
 	}
 
-	objects := map[string]bool{}
-	for _, r := range out {
-		for _, v := range r.Live {
-			objects[v.Entry.Object] = true
-		}
-	}
+	objects := out.Objects()
 	for _, e := range local {
 		// Un objeto que ya está vigente es el mismo archivo, no uno nuevo.
 		if !kept[e.Path] && (e.IsDir() || !objects[e.Object]) {
@@ -114,4 +113,67 @@ func Deletions(before, after []vault.Entry) (count int, massive bool) {
 		}
 	}
 	return count, count > massiveFiles || count*2 > total
+}
+
+// Rejoin incorpora un Vault sin contar con su última sincronización, porque se repuso
+// desde una copia o porque otro equipo usó la misma identidad. Lo que falta no cuenta
+// como eliminado y lo que difiere se conserva como conflicto.
+//
+// Con skipRemoved se descarta lo que los demás ya sustituyeron o eliminaron.
+func Rejoin(others []State, local []vault.Entry, device Device, skipRemoved bool, now time.Time) State {
+	removed := map[string]bool{}
+	if skipRemoved {
+		for _, o := range others {
+			for _, r := range o {
+				for _, v := range r.Removed {
+					removed[v.Entry.Object] = true
+				}
+			}
+		}
+	}
+	var list []vault.Entry
+	for _, e := range local {
+		if e.IsDir() || !removed[e.Object] {
+			list = append(list, e)
+		}
+	}
+	return Sync(nil, others, list, device, now)
+}
+
+// Recoverable devuelve las versiones retiradas que se pueden recuperar, sin repetir
+// las que siguen vigentes en alguna ruta.
+func (s State) Recoverable() []Removed {
+	latest := map[string]Removed{}
+	live := s.Objects()
+	for _, r := range s {
+		for _, v := range r.Removed {
+			old, ok := latest[v.Entry.Object]
+			if !live[v.Entry.Object] && (!ok || v.At.After(old.At) || v.At.Equal(old.At) && v.Entry.Path < old.Entry.Path) {
+				latest[v.Entry.Object] = v
+			}
+		}
+	}
+	return slices.SortedFunc(maps.Values(latest), func(a, b Removed) int {
+		return cmp.Or(b.At.Compare(a.At), strings.Compare(a.Entry.Path, b.Entry.Path), strings.Compare(a.Entry.Object, b.Entry.Object))
+	})
+}
+
+// Recover devuelve a su ruta una versión retirada. Si ahora hay otra, quedan las dos.
+func (s State) Recover(v Removed, device Device) State {
+	out := maps.Clone(s)
+	out.add(v.Entry, device)
+	return out
+}
+
+// Objects devuelve los objetos de las versiones vigentes.
+func (s State) Objects() map[string]bool {
+	out := map[string]bool{}
+	for _, r := range s {
+		for _, v := range r.Live {
+			if !v.Entry.IsDir() {
+				out[v.Entry.Object] = true
+			}
+		}
+	}
+	return out
 }

@@ -96,11 +96,7 @@ func open(dir, keyName string, unwrap func([]byte) (*crypto.Identity, error)) (*
 		}
 		return nil, fmt.Errorf("abrir Vault: %w", err)
 	}
-	wrapped, err := readKey(dir, keyName)
-	if err != nil {
-		return nil, err
-	}
-	key, err := unwrap(wrapped)
+	key, err := unwrapKey(dir, keyName, unwrap)
 	if err != nil {
 		return nil, err
 	}
@@ -109,6 +105,14 @@ func open(dir, keyName string, unwrap func([]byte) (*crypto.Identity, error)) (*
 		return nil, err
 	}
 	return &Vault{dir, key, m}, nil
+}
+
+func unwrapKey(dir, name string, unwrap func([]byte) (*crypto.Identity, error)) (*crypto.Identity, error) {
+	wrapped, err := readKey(dir, name)
+	if err != nil {
+		return nil, err
+	}
+	return unwrap(wrapped)
 }
 
 func readKey(dir, name string) ([]byte, error) {
@@ -161,6 +165,11 @@ func Mode(dir string) (domain.Mode, error) {
 	if !IsVault(dir) {
 		return "", fmt.Errorf("%s: %w", dir, domain.ErrNotVault)
 	}
+	return KeysMode(dir)
+}
+
+// KeysMode indica qué credenciales abren las claves protegidas que hay en dir/keys.
+func KeysMode(dir string) (domain.Mode, error) {
 	exists := func(name string) bool {
 		_, err := os.Stat(keyPath(dir, name))
 		return err == nil

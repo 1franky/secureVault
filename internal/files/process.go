@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"testing"
 	"time"
 
 	"github.com/1franky/secureVault/internal/domain"
@@ -72,8 +73,10 @@ func Write(ctx context.Context, dst string, overwrite bool, write func(io.Writer
 	if err := write(tmp); err != nil {
 		return err
 	}
-	if err := tmp.Sync(); err != nil {
-		return fmt.Errorf("sincronizar temporal: %w", err)
+	if !skipSync {
+		if err := tmp.Sync(); err != nil {
+			return fmt.Errorf("sincronizar temporal: %w", err)
+		}
 	}
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("cerrar temporal: %w", err)
@@ -242,10 +245,21 @@ func publishReserved(tmp, dst string) error {
 	return nil
 }
 
+var skipSync bool
+
+// SkipSyncInTests evita esperar al disco en las pruebas que escriben miles de archivos.
+// Falla si no se está ejecutando una prueba.
+func SkipSyncInTests() {
+	if !testing.Testing() {
+		panic("SkipSyncInTests solo puede usarse en pruebas")
+	}
+	skipSync = true
+}
+
 // syncDir intenta que el cambio de nombre resista un corte de energía. No todos
 // los sistemas lo permiten y el resultado ya es visible, así que no falla.
 func syncDir(dir string) {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "windows" || skipSync {
 		return
 	}
 	if d, err := os.Open(dir); err == nil {

@@ -448,3 +448,73 @@ func TestCloudAutoCommands(t *testing.T) {
 		t.Errorf("ya desactivada: código = %d", r.exit)
 	}
 }
+
+func TestSyncCommands(t *testing.T) {
+	keyring.MockInit()
+	dir := t.TempDir()
+	t.Chdir(dir)
+	computer := func(name string) { // Cada equipo tiene su propia configuración.
+		for _, env := range []string{"HOME", "XDG_CONFIG_HOME", "AppData"} {
+			t.Setenv(env, filepath.Join(dir, name))
+		}
+	}
+	p := []string{pass1}
+	a, b := filepath.Join("a", "Fotos.svault"), filepath.Join("b", "Fotos.svault")
+	write(t, "a/uno.txt", "1")
+	write(t, "a/dos.txt", "2")
+	write(t, "b/uno.txt", "otro")
+
+	computer("a")
+	ok(t, p, "vault", "create", a, "--mode", "password")
+	ok(t, p, "vault", "add", a, "a/uno.txt", "a/dos.txt")
+	fails(t, 2, p, "sync", "start", a)
+	fails(t, 7, p, "sync", "run", a)
+	ok(t, p, "sync", "start", a, "--folder", "nube")
+	fails(t, 5, p, "sync", "start", a, "--folder", "nube")
+	if r := ok(t, nil, "sync", "status"); !strings.Contains(r.out, "Fotos.svsync") {
+		t.Errorf("estado = %q", r.out)
+	}
+
+	computer("b")
+	fails(t, 8, p, "sync", "join", "nada", "--folder", "nube")
+	fails(t, 3, []string{pass2}, "sync", "join", "Fotos", "--folder", "nube", "-o", b)
+	ok(t, p, "sync", "join", "Fotos", "--folder", "nube", "-o", b)
+	ok(t, p, "vault", "add", b, "b/uno.txt", "--replace")
+	if r := ok(t, p, "sync", "status", b); !strings.Contains(r.out, "este equipo") || !strings.Contains(r.out, "sin sincronizar") {
+		t.Errorf("estado = %q", r.out)
+	}
+	ok(t, p, "sync", "run")
+
+	computer("a")
+	if r := ok(t, p, "sync", "run", "--json"); !strings.Contains(r.out, `"received":1`) {
+		t.Errorf("sincronización = %q", r.out)
+	}
+	var deleted struct{ Deleted []struct{ ID, Path string } }
+	if err := json.Unmarshal([]byte(ok(t, p, "sync", "deleted", a, "--json").out), &deleted); err != nil || len(deleted.Deleted) != 1 {
+		t.Fatalf("eliminados = %+v, %v", deleted, err)
+	}
+	fails(t, 7, p, "sync", "recover", a, "zzz")
+	if r := ok(t, p, "sync", "recover", a, deleted.Deleted[0].ID[:8]); !strings.Contains(r.errOut, "conflicto") {
+		t.Errorf("recuperar sobre otra versión no avisa: %q", r.errOut)
+	}
+
+	// Sin terminal, una eliminación grande necesita --yes.
+	for _, name := range []string{"uno.txt", "dos.txt"} {
+		ok(t, p, "vault", "remove", a, name, "--yes")
+	}
+	fails(t, 2, p, "sync", "run")
+	ok(t, p, "sync", "run", "--yes")
+	fails(t, 2, p, "sync", "run", "--rejoin")
+	fails(t, 7, p, "sync", "forget", a, "zzz")
+
+	// Si falta la carpeta compartida no se toca nada.
+	if err := os.Rename("nube", "otra"); err != nil {
+		t.Fatal(err)
+	}
+	if r := fails(t, 8, p, "sync", "run", "--json"); !strings.Contains(r.out, `"error":"sync_folder"`) {
+		t.Errorf("error = %q", r.out)
+	}
+	ok(t, p, "sync", "stop", a)
+	fails(t, 7, p, "sync", "stop", a)
+	ok(t, p, "verify", a)
+}
