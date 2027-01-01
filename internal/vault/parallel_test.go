@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"testing"
 
@@ -19,6 +18,12 @@ func newManyFiles(t *testing.T) string {
 	root := filepath.Join(t.TempDir(), "muchos")
 	for i := range 60 {
 		writeFile(t, filepath.Join(root, fmt.Sprint("d", i%3), fmt.Sprint(i)), fmt.Sprint("contenido ", i))
+	}
+	// Windows puede listar con retraso la fecha de una carpeta recién modificada.
+	for _, dir := range []string{"d0", "d1", "d2", ""} {
+		if err := os.Chtimes(filepath.Join(root, dir), modified, modified); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return root
 }
@@ -54,8 +59,14 @@ func TestManyFiles(t *testing.T) {
 	if err := v.Restore(ctx, dst); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(snapshot(t, filepath.Join(dst, "muchos")), snapshot(t, src)) {
-		t.Error("el contenido restaurado no coincide")
+	restored, original := snapshot(t, filepath.Join(dst, "muchos")), snapshot(t, src)
+	if len(restored) != len(original) {
+		t.Errorf("se restauraron %d elementos de %d", len(restored), len(original))
+	}
+	for p, n := range original {
+		if restored[p] != n {
+			t.Errorf("%s: restaurado = %+v, original = %+v", p, restored[p], n)
+		}
 	}
 
 	// Los dañados se informan en el orden del manifiesto.
