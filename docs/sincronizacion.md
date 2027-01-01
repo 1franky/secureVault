@@ -1,9 +1,7 @@
 # Sincronización entre equipos
 
-> **Estado: diseño aprobado, en desarrollo.** Existe el motor de fusión
-> (`internal/replica`), pero todavía no se puede usar: faltan las carpetas, los comandos y
-> la aplicación. Hoy existe la [copia automática](nube.md#copia-automática), que va en un
-> solo sentido.
+> **Experimental.** Funciona desde la terminal con carpetas sincronizadas. Faltan la
+> aplicación de escritorio y Google Drive. Ten una copia aparte de lo que no quieras perder.
 
 ## Resumen
 
@@ -55,6 +53,9 @@ identificadores del Vault y del equipo, el nombre del equipo, un número de publ
 siempre crece y las versiones de cada ruta. El equipo que lo lee comprueba que los
 identificadores coincidan con el lugar donde está.
 
+Lo que recuerda cada equipo está en la carpeta de configuración, en `SecureVault/sync`,
+también cifrado. Ahí solo quedan sin cifrar las rutas del Vault y de la carpeta compartida.
+
 **No es un Vault normal ni sustituye a una copia.** Un error o una eliminación se propagan a
 todos los equipos. Se recomienda mantener además una copia en otro sitio.
 
@@ -91,7 +92,7 @@ Dos archivos con el mismo contenido y el mismo nombre se muestran como uno solo,
 que figura en dos rutas se muestra una vez. Así, unirse con una copia que ya contiene
 conflictos no los duplica.
 
-### Comprobación previa
+### Comprobación
 
 La regla se probó con un modelo que simula de 2 a 4 equipos con cambios, eliminaciones,
 lecturas atrasadas, relojes incorrectos y equipos restaurados de un respaldo:
@@ -110,19 +111,22 @@ pedir más ensayos:
 
 ```bash
 go test ./internal/replica -args -trials 200000 -seed 1
+go test ./internal/syncer -args -trials 200 -seed 1
 ```
+
+La segunda usa Vaults reales, carpetas que llegan a medias y cortes al azar.
 
 ## Cómo sincroniza un equipo
 
 1. Compara su Vault con lo último que sincronizó para encontrar los cambios locales. Lo que
    se volvió a añadir con el mismo contenido no cuenta como cambio.
-2. Lee los estados de los demás equipos y los fusiona.
-3. Comprueba que estén todos los objetos que necesita. Si falta alguno, conserva lo que tiene
-   y espera.
-4. Descarga los objetos y comprueba su contenido con la suma SHA-256 del estado.
+2. Lee los estados de los demás equipos y los fusiona. Si a uno le falta algún objeto, lo
+   deja para la próxima vez.
+3. Sube los objetos nuevos.
+4. Descarga los que necesita y comprueba su contenido con la suma SHA-256 del estado.
 5. Guarda el estado nuevo como pendiente, junto con el anterior.
 6. Reemplaza el manifiesto local de una vez, con el Vault bloqueado, y confirma el estado.
-7. Sube los objetos nuevos y, al final, publica `state.sv`.
+7. Publica las claves protegidas y, al final, `state.sv`. Si nada cambió, no escribe.
 
 Todos los pasos se pueden repetir. Si se interrumpe entre el 5 y el 6, la siguiente vez el
 manifiesto indica cuál de los dos estados vale. Compararlo solo con el anterior haría pasar
@@ -138,7 +142,7 @@ por cambios locales lo que se acababa de recibir.
 | Un estado está dañado | Se ignora ese equipo y se avisa |
 | Reaparece un estado más antiguo de otro equipo | Se rechaza y se avisa |
 | Se repuso el Vault local desde un respaldo | Se detecta porque su manifiesto ya se había visto. Se pregunta, para no interpretar lo que falta como eliminado |
-| Se restauró o clonó un equipo completo | Su estado publicado no es el que recuerda: toma una identidad nueva y conserva el anterior |
+| Se restauró o clonó un equipo completo | Su estado publicado no es el que recuerda: toma una identidad nueva y conserva el anterior. Los archivos se reconocen por su objeto, así que dos clones que cambian lo mismo a la vez no se pisan |
 
 **Eliminados recientemente.** Los objetos permanecen en la carpeta compartida hasta que
 ningún equipo los use y pasen 30 días. Mientras tanto se pueden recuperar desde la aplicación
@@ -161,24 +165,41 @@ lista.
 
 ## Uso
 
+Hacen falta una carpeta que ya sincronicen todos los equipos (`securevault cloud folders`
+muestra las de iCloud y Proton) y las credenciales del Vault en cada uno. Si se abre con
+identidad, impórtala antes con `key import`.
+
 ```bash
 securevault sync start MisFotos.svault --folder CARPETA   # En el primer equipo
 securevault sync join MisFotos --folder CARPETA           # En los demás; crea MisFotos.svault
-securevault sync run                                      # Sincroniza ahora
-securevault sync status                                   # Equipos, conflictos y pendientes
-securevault sync deleted MisFotos.svault                  # Lo que aún se puede recuperar
-securevault sync stop MisFotos.svault                     # Conserva el Vault de este equipo
+securevault sync run                                      # Envía y recibe los cambios
 ```
 
-En la aplicación, **Nube** mostraría la sincronización junto a la copia automática, con los
-equipos, los conflictos y las confirmaciones pendientes.
+Usa el Vault de cada equipo con normalidad y ejecuta `sync run` antes y después de trabajar.
+**No guardes el Vault de trabajo dentro de la carpeta sincronizada**: en ella solo debe estar
+`MisFotos.svsync`, que no se abre ni se modifica a mano. Si lo tienes abierto en la
+aplicación, ciérralo y vuelve a abrirlo después de sincronizar para ver lo recibido.
 
-`join` también acepta un Vault recuperado antes de una copia. Lo que coincida se une, y lo
-que difiera se conserva como conflicto.
+| Situación | Qué hacer |
+|---|---|
+| Hay un conflicto | Compara las dos versiones y elimina la que sobre con `vault remove` |
+| Eliminaste algo por error | `sync deleted MisFotos.svault` y `sync recover MisFotos.svault ID` |
+| Los cambios de un equipo aún no han llegado | Espera a que el servicio termine y repite `sync run` |
+| El Vault parece recuperado de una copia anterior | `sync run MisFotos.svault --rejoin`: reúne todo sin eliminar nada |
+| La contraseña se cambió en dos equipos | `sync run MisFotos.svault --keep-password` en el que tenga la correcta |
+| Ya no usas un equipo | `sync stop` en él. Si no lo tienes, `sync status` y `sync forget MisFotos.svault EQUIPO` |
+| Moviste el Vault | `sync stop` con la ruta anterior y `sync join` con `-o` y la nueva |
+| Ya no quieres sincronizar | `sync stop` en todos y después elimina la carpeta `.svsync` |
+
+`join` también acepta con `-o` un Vault recuperado antes de una copia. Lo que coincida se
+une, y lo que difiera se conserva como conflicto.
 
 ## Límites
 
-- No funciona con la aplicación cerrada, salvo que se programe `sync run`.
+- Por ahora solo sincroniza al ejecutar `sync run`, que se puede programar en el sistema.
+- Probado en macOS con iCloud Drive real, simulando los dos equipos en uno. Faltan Proton
+  Drive, iCloud para Windows y dos equipos físicos.
+- Un reloj muy adelantado puede acortar el plazo para recuperar lo eliminado.
 - Un cambio en un archivo lo vuelve a subir completo.
 - Mover o cambiar el nombre equivale a eliminar y añadir.
 - El registro de eliminaciones no se borra; ocupa poco, pero crece.
@@ -190,9 +211,9 @@ que difiera se conserva como conflicto.
 Cada una tendría su propio PR y se probaría antes de seguir:
 
 1. **Motor de fusión**, sin nube, con pruebas aleatorias como las del modelo. Hecho.
-2. **Carpetas y comandos**, con interrupciones en cada paso y dos equipos con iCloud real.
+2. **Carpetas y comandos**, con interrupciones en cada paso e iCloud real. Hecho.
 3. **Aplicación:** estado, conflictos, confirmaciones y eliminados recientemente.
 4. **Google Drive.**
 
-Se marcaría como experimental hasta probarla con dos equipos reales. Antes de usarla con
+Seguirá como experimental hasta probarla con dos equipos reales. Antes de usarla con
 datos importantes conviene tener una copia aparte.

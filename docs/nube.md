@@ -68,7 +68,7 @@ Si la cierras antes, lo pendiente se copia la próxima vez. Con la aplicación c
 copia nada, salvo que programes `cloud auto run` en tu sistema.
 
 **Va en un solo sentido**, del equipo a la copia: nunca modifica tu Vault. No sincroniza
-equipos entre sí.
+equipos entre sí; para eso está la [sincronización](sincronizacion.md), aún experimental.
 
 **Lo que quites del Vault también se quita de la copia.** En Google Drive, la copia anterior
 va a la papelera; en una carpeta, solo se puede recuperar si el servicio lo permite. La

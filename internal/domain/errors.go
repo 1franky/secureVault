@@ -64,4 +64,10 @@ var (
 	ErrCopyConflict = errors.New("la copia cambió desde la última vez; no se ha modificado")
 	// ErrCopyIncomplete indica que faltan archivos en una copia guardada en una carpeta.
 	ErrCopyIncomplete = errors.New("la copia está incompleta; puede que aún se esté sincronizando")
+	// ErrSyncActive indica que el Vault ya se sincroniza.
+	ErrSyncActive = errors.New("este Vault ya se sincroniza")
+	// ErrSyncFolder indica que la carpeta compartida no está o no contiene lo esperado.
+	ErrSyncFolder = errors.New("la carpeta compartida no está disponible; no se ha modificado nada")
+	// ErrSyncRestored indica que el Vault se repuso desde una versión anterior.
+	ErrSyncRestored = errors.New("el Vault de este equipo parece recuperado de una copia anterior")
 )

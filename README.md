@@ -112,6 +112,24 @@ securevault cloud auto run                           # Pone al día todas las co
 securevault cloud auto disable MisFotos.svault --folder CARPETA
 ```
 
+### Sincronizar entre equipos (experimental)
+
+Mantiene igual un Vault en varios equipos mediante una carpeta de iCloud, Proton u otro
+servicio. De momento solo desde la terminal. Conserva además una copia aparte: lo que
+eliminas en un equipo se elimina en todos. Más información en
+[docs/sincronizacion.md](docs/sincronizacion.md).
+
+```bash
+securevault sync start MisFotos.svault --folder CARPETA   # En el primer equipo
+securevault sync join MisFotos --folder CARPETA           # En los demás; crea MisFotos.svault
+securevault sync run                                      # Envía y recibe los cambios
+securevault sync status MisFotos.svault                   # Equipos, conflictos y pendientes
+securevault sync deleted MisFotos.svault                  # Lo eliminado en los últimos 30 días
+securevault sync recover MisFotos.svault ID               # Recupera un archivo de esa lista
+securevault sync forget MisFotos.svault EQUIPO            # Un equipo que ya no usas
+securevault sync stop MisFotos.svault                     # Deja de sincronizar este equipo
+```
+
 ### Diagnóstico
 
 ```bash
@@ -128,7 +146,7 @@ securevault version
 | `--with identity` o `--with password` | Elige con qué abrir un Vault `both` |
 | `--password-stdin` | Lee las contraseñas de la entrada estándar, para scripts |
 | `--json` | Muestra el resultado en JSON |
-| `--yes` | Omite la confirmación en `vault remove` y `vault clean` |
+| `--yes` | Omite la confirmación en `vault remove` y `vault clean`, y las eliminaciones grandes en `sync` |
 
 Los códigos de salida y el resto de detalles están en [docs/cli.md](docs/cli.md).
 

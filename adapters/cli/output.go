@@ -43,6 +43,9 @@ var exitCodes = map[string]int{
 	"cloud_unavailable":   8,
 	"copy_conflict":       5,
 	"copy_incomplete":     8,
+	"sync_active":         5,
+	"sync_folder":         8,
+	"sync_restored":       5,
 	"canceled":            130,
 }
 

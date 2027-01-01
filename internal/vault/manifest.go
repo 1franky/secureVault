@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -87,21 +88,32 @@ func (m *manifest) validate() error {
 }
 
 func readManifest(dir string, key *crypto.Identity) (*manifest, error) {
+	m, _, err := readManifestSum(dir, key)
+	return m, err
+}
+
+// readManifestSum devuelve también la suma SHA-256 del archivo cifrado.
+func readManifestSum(dir string, key *crypto.Identity) (*manifest, string, error) {
 	f, err := files.Open(filepath.Join(dir, manifestName))
 	if err != nil {
-		return nil, fmt.Errorf("abrir manifiesto: %w", err)
+		return nil, "", fmt.Errorf("abrir manifiesto: %w", err)
 	}
 	defer func() { _ = f.Close() }()
 
+	h := sha256.New()
 	buf := &limitedBuffer{max: maxManifestSize}
-	if err := crypto.DecryptWithIdentity(buf, f, key); err != nil {
+	if err := crypto.DecryptWithIdentity(buf, io.TeeReader(f, h), key); err != nil {
 		if errors.Is(err, domain.ErrInvalidCredential) {
 			// La clave salió de este mismo Vault: lo que no encaja es el manifiesto.
 			err = domain.ErrCorrupted
 		}
-		return nil, fmt.Errorf("leer manifiesto: %w", err)
+		return nil, "", fmt.Errorf("leer manifiesto: %w", err)
 	}
-	return parseManifest(buf.Bytes())
+	if _, err := io.Copy(h, f); err != nil {
+		return nil, "", fmt.Errorf("leer manifiesto: %w", err)
+	}
+	m, err := parseManifest(buf.Bytes())
+	return m, hex.EncodeToString(h.Sum(nil)), err
 }
 
 // parseManifest interpreta un manifiesto ya descifrado.
@@ -129,19 +141,27 @@ func parseManifest(data []byte) (*manifest, error) {
 }
 
 func writeManifest(ctx context.Context, dir string, key *crypto.Identity, m *manifest, overwrite bool) error {
-	if err := m.validate(); err != nil {
-		return fmt.Errorf("manifiesto: %w", err)
-	}
-	data, err := json.Marshal(m)
+	data, err := encodeManifest(m)
 	if err != nil {
-		return fmt.Errorf("manifiesto: %w", err)
-	}
-	if len(data) > maxManifestSize {
-		return errors.New("el Vault contiene demasiados elementos")
+		return err
 	}
 	return files.Write(ctx, filepath.Join(dir, manifestName), overwrite, func(w io.Writer) error {
 		return crypto.EncryptToRecipient(w, bytes.NewReader(data), key.Recipient())
 	})
+}
+
+func encodeManifest(m *manifest) ([]byte, error) {
+	if err := m.validate(); err != nil {
+		return nil, fmt.Errorf("manifiesto: %w", err)
+	}
+	data, err := json.Marshal(m)
+	if err != nil {
+		return nil, fmt.Errorf("manifiesto: %w", err)
+	}
+	if len(data) > maxManifestSize {
+		return nil, errors.New("el Vault contiene demasiados elementos")
+	}
+	return data, nil
 }
 
 type limitedBuffer struct {

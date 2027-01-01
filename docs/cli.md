@@ -29,6 +29,14 @@ Cada comando admite `--help`.
 | `cloud auto disable VAULT [--folder CARPETA]` | La desactiva y conserva lo ya copiado |
 | `cloud auto list` | Muestra las copias automáticas y su última fecha |
 | `cloud auto run` | Pone al día todas las copias automáticas |
+| `sync start VAULT --folder CARPETA` | Empieza a sincronizar un Vault entre equipos |
+| `sync join NOMBRE --folder CARPETA [-o VAULT]` | Lo sincroniza en otro equipo |
+| `sync run [VAULT...]` | Sincroniza ahora los Vaults indicados, o todos |
+| `sync status [VAULT]` | Muestra qué se sincroniza, o los equipos y conflictos de un Vault |
+| `sync deleted VAULT` | Muestra lo eliminado o sustituido que se puede recuperar |
+| `sync recover VAULT ID` | Recupera uno de esos archivos |
+| `sync forget VAULT EQUIPO` | Deja de conservar lo eliminado para un equipo que ya no usas |
+| `sync stop VAULT` | Deja de sincronizar y conserva el Vault |
 | `doctor [CARPETA]` | Revisa el almacén de claves y busca temporales |
 | `version` | Muestra la versión |
 
@@ -77,6 +85,25 @@ las demás copias si una falla y termina con un código distinto de 0 si alguna 
 Con `--json`, cada copia indica `copied` y, si falló, `error`. Los comandos no copian nada
 por su cuenta; solo lo hacen `auto run` y la aplicación abierta.
 
+## Sincronización
+
+Los comandos `sync` mantienen igual un Vault en varios equipos. Son **experimentales** y se
+explican en [sincronizacion.md](sincronizacion.md).
+
+`sync run` necesita abrir cada Vault. Con identidad no pide nada y se puede programar en el
+sistema; con contraseña la pide, o la lee con `--password-stdin`, una línea por Vault.
+Continúa con los demás si uno falla. Opciones propias:
+
+| Opción | Función |
+|---|---|
+| `--yes` | Acepta sin preguntar eliminaciones de más de 20 archivos o de más de la mitad |
+| `--rejoin` | Reúne un Vault recuperado de una copia anterior, sin eliminar nada |
+| `--keep-password` | Usa en todos los equipos la contraseña de este |
+
+Con `--json`, cada Vault indica `sent`, `received`, `deleted`, `conflicts`, `waiting`
+(equipos cuyos cambios aún no llegan), `ignored` y, si falló, `error`. Un conflicto o una
+espera no son errores: la salida es 0.
+
 ## Automatización
 
 Con `--json`, el resultado se escribe en la salida estándar y los errores en la
@@ -90,10 +117,10 @@ los mensajes pueden cambiar.
 | 2 | Uso incorrecto, contraseña nueva o credenciales de Google no válidas |
 | 3 | Credencial incorrecta o no disponible, o sin sesión en la nube |
 | 4 | Datos dañados o formato no compatible |
-| 5 | El destino, elemento, identidad o copia en la nube ya existe, o la copia cambió desde otro sitio |
+| 5 | El destino, elemento, identidad o copia en la nube ya existe, o la copia cambió desde otro sitio. También si el Vault ya se sincroniza o parece recuperado de una copia anterior |
 | 6 | El Vault está en uso |
 | 7 | No se encontró la ruta, el Vault, el elemento o la copia |
-| 8 | Google Drive no responde o no tiene espacio, o la copia está incompleta |
+| 8 | Google Drive no responde o no tiene espacio, la copia está incompleta o falta la carpeta compartida |
 | 130 | Operación cancelada |
 
 Los comandos que eliminan datos piden confirmación; sin terminal requieren
