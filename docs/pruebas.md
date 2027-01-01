@@ -65,6 +65,30 @@ El cifrado por sí solo alcanza unos 530 MB/s en ese equipo:
 go test -run '^$' -bench . ./internal/crypto
 ```
 
+### Varios archivos a la vez
+
+Un Vault cifra, verifica y restaura hasta 8 archivos a la vez, sin pasar del número de
+núcleos. Cada archivo sigue procesándose en orden, así que uno solo no va más rápido.
+
+Comparación con la versión que los procesaba de uno en uno, el 1 de enero de 2027 en el
+mismo Mac. Es el mejor tiempo de tres rondas alternadas con el equipo muy cargado: sirve
+para comparar las dos columnas, no con la tabla anterior, que es previa a este cambio.
+
+| Operación | De uno en uno | Hasta 8 a la vez |
+|---|---|---|
+| Añadir 16 archivos de 16 MiB | 1,94 s | 0,83 s |
+| Verificarlos | 1,25 s | 0,28 s |
+| Restaurarlos | 2,03 s | 0,86 s |
+| Añadir 300 archivos de 10 KiB | 2,83 s | 2,33 s |
+| Verificarlos | 0,18 s | 0,09 s |
+| Restaurarlos | 2,70 s | 1,46 s |
+
+Con archivos pequeños se gana menos al escribir porque manda la confirmación en el disco.
+
+```bash
+go test -run '^$' -bench Vault -benchtime 2x ./internal/vault
+```
+
 ## Sin comprobar
 
 - Una cuenta real de Google Drive, en la CI.
