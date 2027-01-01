@@ -55,44 +55,73 @@ func (v *Vault) Add(ctx context.Context, source string, replace bool) (AddReport
 		if len(old) > 0 && !replace {
 			return fmt.Errorf("%q: %w", name, domain.ErrEntryExists)
 		}
-		a := adder{ctx: ctx, vault: v, root: root, name: name}
-		if err := a.run(); err != nil {
-			v.removeObjects(a.entries)
+		a := adder{vault: v, root: root, name: name}
+		err := a.run(ctx)
+		added := a.added()
+		if err != nil {
+			v.removeObjects(added)
 			return err
 		}
 		next := *v.manifest
-		next.Entries = append(kept, a.entries...)
+		next.Entries = append(kept, added...)
 		// Los objetos ya están en disco; este paso los hace visibles de una vez.
 		if err := writeManifest(ctx, v.dir, v.key, &next, true); err != nil {
-			v.removeObjects(a.entries)
+			v.removeObjects(added)
 			return err
 		}
 		v.manifest = &next
 		v.removeObjects(old)
-		report = a.report
+		report.Skipped = a.skipped
+		for _, e := range added {
+			if !e.IsDir() {
+				report.Files++
+				report.Bytes += e.Size
+			}
+		}
 		return nil
 	})
 	return report, err
 }
 
 type adder struct {
-	ctx        context.Context
 	vault      *Vault
 	root, name string
-	entries    []Entry
-	report     AddReport
+	// entries sigue el orden del recorrido. Cada archivo lo completa el trabajador
+	// que lo cifra.
+	entries []*Entry
+	skipped []string
 }
 
-func (a *adder) run() error {
+type addJob struct {
+	src   string
+	entry *Entry
+}
+
+func (a *adder) added() []Entry {
+	list := make([]Entry, len(a.entries))
+	for i, e := range a.entries {
+		list[i] = *e
+	}
+	return list
+}
+
+// run recorre el origen mientras cifra a la vez los archivos que encuentra.
+func (a *adder) run(ctx context.Context) error {
 	vaultInfo, err := os.Stat(a.vault.dir)
 	if err != nil {
 		return fmt.Errorf("abrir Vault: %w", err)
 	}
+	return parallel(ctx, func(send func(addJob) error) error {
+		return a.walk(ctx, vaultInfo, send)
+	}, a.addFile)
+}
+
+func (a *adder) walk(ctx context.Context, vaultInfo fs.FileInfo, send func(addJob) error) error {
 	return filepath.WalkDir(a.root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return fmt.Errorf("recorrer origen: %w", err)
 		}
-		if err := a.ctx.Err(); err != nil {
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		rel, err := filepath.Rel(a.root, p)
@@ -101,7 +130,7 @@ func (a *adder) run() error {
 		}
 		entryPath := path.Join(a.name, filepath.ToSlash(rel))
 		if !d.IsDir() && !d.Type().IsRegular() {
-			a.report.Skipped = append(a.report.Skipped, entryPath)
+			a.skipped = append(a.skipped, entryPath)
 			return nil
 		}
 		if !fs.ValidPath(entryPath) {
@@ -115,35 +144,34 @@ func (a *adder) run() error {
 			if os.SameFile(info, vaultInfo) {
 				return domain.ErrVaultInSource
 			}
-			a.entries = append(a.entries, Entry{Path: entryPath, Type: typeDir, Modified: info.ModTime().UTC()})
+			a.entries = append(a.entries, &Entry{Path: entryPath, Type: typeDir, Modified: info.ModTime().UTC()})
 			return nil
 		}
-		return a.addFile(p, entryPath, info)
+		e := &Entry{
+			Path:       entryPath,
+			Type:       typeFile,
+			Modified:   info.ModTime().UTC(),
+			Object:     newID(),
+			Executable: info.Mode().Perm()&0o100 != 0,
+		}
+		a.entries = append(a.entries, e)
+		return send(addJob{p, e})
 	})
 }
 
-func (a *adder) addFile(src, entryPath string, info fs.FileInfo) error {
-	e := Entry{
-		Path:       entryPath,
-		Type:       typeFile,
-		Modified:   info.ModTime().UTC(),
-		Object:     newID(),
-		Executable: info.Mode().Perm()&0o100 != 0,
-	}
+func (a *adder) addFile(ctx context.Context, job addJob) error {
+	e := job.entry
 	hash := sha256.New()
-	err := files.Process(a.ctx, src, objectPath(a.vault.dir, e.Object), false, func(w io.Writer, r io.Reader) error {
+	err := files.Process(ctx, job.src, objectPath(a.vault.dir, e.Object), false, func(w io.Writer, r io.Reader) error {
 		counted := &countingReader{r: io.TeeReader(r, hash)}
 		err := crypto.EncryptToRecipient(w, counted, a.vault.key.Recipient())
 		e.Size = counted.n
 		return err
 	})
 	if err != nil {
-		return fmt.Errorf("%s: %w", entryPath, err)
+		return fmt.Errorf("%s: %w", e.Path, err)
 	}
 	e.SHA256 = hex.EncodeToString(hash.Sum(nil))
-	a.entries = append(a.entries, e)
-	a.report.Files++
-	a.report.Bytes += e.Size
 	return nil
 }
 

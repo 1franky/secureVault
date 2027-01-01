@@ -36,11 +36,26 @@ func (v *Vault) Restore(ctx context.Context, dst string) error {
 	return files.WriteDir(ctx, dst, func(tmp string) error {
 		// El directorio es nuevo y nunca se crean enlaces en él, así que ninguna
 		// ruta validada puede salir de aquí.
-		for i, e := range entries {
-			target := filepath.Join(tmp, local[i])
-			if err := v.restoreEntry(ctx, e, target); err != nil {
-				return fmt.Errorf("%s: %w", e.Path, err)
+		err := parallel(ctx, func(send func(int) error) error {
+			// Cada directorio precede a su contenido: ya existe al enviar sus archivos.
+			for i, e := range entries {
+				if !e.IsDir() {
+					if err := send(i); err != nil {
+						return err
+					}
+				} else if err := os.Mkdir(filepath.Join(tmp, local[i]), 0o700); err != nil {
+					return fmt.Errorf("%s: %w", e.Path, err)
+				}
 			}
+			return nil
+		}, func(ctx context.Context, i int) error {
+			if err := v.restoreFile(ctx, entries[i], filepath.Join(tmp, local[i])); err != nil {
+				return fmt.Errorf("%s: %w", entries[i].Path, err)
+			}
+			return nil
+		})
+		if err != nil {
+			return err
 		}
 		// Crear contenido cambia la fecha del directorio: se ajusta al final.
 		for i, e := range slices.Backward(entries) {
@@ -54,10 +69,7 @@ func (v *Vault) Restore(ctx context.Context, dst string) error {
 	})
 }
 
-func (v *Vault) restoreEntry(ctx context.Context, e Entry, target string) error {
-	if e.IsDir() {
-		return os.Mkdir(target, 0o700)
-	}
+func (v *Vault) restoreFile(ctx context.Context, e Entry, target string) error {
 	object := objectPath(v.dir, e.Object)
 	if err := objectExists(object); err != nil {
 		return err
@@ -118,18 +130,34 @@ type VerifyReport struct {
 // No detecta que el Vault completo se haya sustituido por una versión anterior.
 func (v *Vault) Verify(ctx context.Context) (VerifyReport, error) {
 	var report VerifyReport
-	for _, e := range v.manifest.Entries {
-		if e.IsDir() {
-			continue
+	entries := v.manifest.Entries
+	damaged := make([]bool, len(entries))
+	err := parallel(ctx, func(send func(int) error) error {
+		for i, e := range entries {
+			if !e.IsDir() {
+				if err := send(i); err != nil {
+					return err
+				}
+			}
 		}
-		err := v.verifyObject(ctx, e)
+		return nil
+	}, func(ctx context.Context, i int) error {
+		err := v.verifyObject(ctx, entries[i])
+		damaged[i] = errors.Is(err, domain.ErrCorrupted)
+		if err != nil && !damaged[i] {
+			return fmt.Errorf("%s: %w", entries[i].Path, err)
+		}
+		return nil
+	})
+	if err != nil {
+		return report, err
+	}
+	for i, e := range entries {
 		switch {
-		case err == nil:
-			report.Files++
-		case errors.Is(err, domain.ErrCorrupted):
+		case damaged[i]:
 			report.Damaged = append(report.Damaged, e.Path)
-		default:
-			return report, fmt.Errorf("%s: %w", e.Path, err)
+		case !e.IsDir():
+			report.Files++
 		}
 	}
 	names, err := v.unreferenced()
