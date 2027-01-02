@@ -16,6 +16,9 @@ import (
 	"github.com/1franky/secureVault/internal/files"
 )
 
+// syncDir es variable solo para las pruebas.
+var syncDir = files.SyncDir
+
 // AddReport resume lo que hizo Add.
 type AddReport struct {
 	Files int
@@ -64,7 +67,9 @@ func (v *Vault) Add(ctx context.Context, source string, replace bool) (AddReport
 		}
 		next := *v.manifest
 		next.Entries = append(kept, added...)
-		// Los objetos ya están en disco; este paso los hace visibles de una vez.
+		// El manifiesto no debe llegar al disco antes que los objetos que nombra.
+		syncDir(filepath.Join(v.dir, objectsDir))
+		// Este paso los hace visibles de una vez.
 		if err := writeManifest(ctx, v.dir, v.key, &next, true); err != nil {
 			v.removeObjects(added)
 			return err
@@ -162,7 +167,7 @@ func (a *adder) walk(ctx context.Context, vaultInfo fs.FileInfo, send func(addJo
 func (a *adder) addFile(ctx context.Context, job addJob) error {
 	e := job.entry
 	hash := sha256.New()
-	err := files.Process(ctx, job.src, objectPath(a.vault.dir, e.Object), false, func(w io.Writer, r io.Reader) error {
+	err := files.ProcessDeferred(ctx, job.src, objectPath(a.vault.dir, e.Object), false, func(w io.Writer, r io.Reader) error {
 		counted := &countingReader{r: io.TeeReader(r, hash)}
 		err := crypto.EncryptToRecipient(w, counted, a.vault.key.Recipient())
 		e.Size = counted.n

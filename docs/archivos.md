@@ -7,6 +7,9 @@ El código está en `internal/files` y los casos de uso en `internal/application
 - El original nunca se modifica ni se elimina.
 - El resultado se escribe en un temporal junto al destino, se sincroniza y solo
   entonces recibe su nombre definitivo.
+- Al añadir a un Vault o restaurarlo, el contenido de cada archivo se confirma por
+  separado y los nombres, una vez por carpeta, antes de publicar el manifiesto o el
+  destino.
 - Si algo falla o se cancela, se elimina el temporal y el destino queda como
   estaba.
 - No se sobrescribe un destino existente sin autorización, aunque lo cree otro

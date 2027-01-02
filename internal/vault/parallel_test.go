@@ -138,3 +138,43 @@ func TestParallelError(t *testing.T) {
 		t.Errorf("error del recorrido = %v", err)
 	}
 }
+
+// TestSyncBeforePublish comprueba que los nombres se confirman una vez por
+// directorio, cuando ya están todos y antes de publicar el resultado.
+func TestSyncBeforePublish(t *testing.T) {
+	v, id := newVault(t)
+	src := newManyFiles(t)
+	original := syncDir
+	t.Cleanup(func() { syncDir = original })
+
+	var synced []string
+	syncDir = func(dir string) {
+		synced = append(synced, dir)
+		published, err := OpenWithIdentity(v.dir, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := countObjects(t, v); n != 60 || len(published.Entries()) != 0 {
+			t.Errorf("al confirmar había %d objetos y %d entradas", n, len(published.Entries()))
+		}
+	}
+	mustAdd(t, v, src)
+	if want := []string{filepath.Join(v.dir, objectsDir)}; !slices.Equal(synced, want) {
+		t.Errorf("confirmados al añadir = %q", synced)
+	}
+
+	dst := filepath.Join(t.TempDir(), "salida")
+	synced = nil
+	syncDir = func(dir string) {
+		synced = append(synced, filepath.Base(dir))
+		if _, err := os.Stat(dst); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("el destino ya era visible: %v", err)
+		}
+	}
+	if err := v.Restore(t.Context(), dst); err != nil {
+		t.Fatal(err)
+	}
+	if len(synced) != 5 || !slices.Equal(synced[:4], []string{"d2", "d1", "d0", "muchos"}) {
+		t.Errorf("confirmados al restaurar = %q", synced)
+	}
+}

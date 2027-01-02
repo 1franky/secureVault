@@ -57,14 +57,18 @@ func (v *Vault) Restore(ctx context.Context, dst string) error {
 		if err != nil {
 			return err
 		}
-		// Crear contenido cambia la fecha del directorio: se ajusta al final.
+		// Crear contenido cambia la fecha del directorio: se ajusta al final. Los
+		// nombres se confirman una vez por directorio, antes de publicar el destino.
 		for i, e := range slices.Backward(entries) {
 			if e.IsDir() {
-				if err := os.Chtimes(filepath.Join(tmp, local[i]), e.Modified, e.Modified); err != nil {
+				dir := filepath.Join(tmp, local[i])
+				if err := os.Chtimes(dir, e.Modified, e.Modified); err != nil {
 					return fmt.Errorf("%s: %w", e.Path, err)
 				}
+				syncDir(dir)
 			}
 		}
+		syncDir(tmp)
 		return nil
 	})
 }
@@ -74,7 +78,7 @@ func (v *Vault) restoreFile(ctx context.Context, e Entry, target string) error {
 	if err := objectExists(object); err != nil {
 		return err
 	}
-	err := files.Process(ctx, object, target, false, func(w io.Writer, r io.Reader) error {
+	err := files.ProcessDeferred(ctx, object, target, false, func(w io.Writer, r io.Reader) error {
 		return v.decryptObject(w, r, e)
 	})
 	if err != nil {

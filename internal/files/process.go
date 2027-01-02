@@ -28,6 +28,18 @@ const TempPattern = ".securevault-*.tmp"
 //
 // El resultado se crea con permisos de lectura y escritura solo para el usuario.
 func Process(ctx context.Context, src, dst string, overwrite bool, transform func(io.Writer, io.Reader) error) error {
+	if err := ProcessDeferred(ctx, src, dst, overwrite, transform); err != nil {
+		return err
+	}
+	SyncDir(filepath.Dir(dst))
+	return nil
+}
+
+// ProcessDeferred es como Process, pero deja pendiente confirmar en el disco el
+// nombre del resultado; su contenido sí queda confirmado. Sirve para crear muchos
+// archivos: quien llame debe usar SyncDir con cada directorio antes de darlos por
+// guardados.
+func ProcessDeferred(ctx context.Context, src, dst string, overwrite bool, transform func(io.Writer, io.Reader) error) error {
 	in, before, err := openSource(src)
 	if err != nil {
 		return err
@@ -37,7 +49,7 @@ func Process(ctx context.Context, src, dst string, overwrite bool, transform fun
 	if info, err := os.Stat(dst); err == nil && os.SameFile(before, info) {
 		return fmt.Errorf("%s: %w", dst, domain.ErrSameFile)
 	}
-	return Write(ctx, dst, overwrite, func(w io.Writer) error {
+	return writeDeferred(ctx, dst, overwrite, func(w io.Writer) error {
 		counted := &countingReader{r: in}
 		if err := transform(w, ContextReader(ctx, counted)); err != nil {
 			return err
@@ -55,6 +67,14 @@ func Process(ctx context.Context, src, dst string, overwrite bool, transform fun
 
 // Write publica en dst lo que escriba write, con las mismas garantías que Process.
 func Write(ctx context.Context, dst string, overwrite bool, write func(io.Writer) error) error {
+	if err := writeDeferred(ctx, dst, overwrite, write); err != nil {
+		return err
+	}
+	SyncDir(filepath.Dir(dst))
+	return nil
+}
+
+func writeDeferred(ctx context.Context, dst string, overwrite bool, write func(io.Writer) error) error {
 	if err := checkDestination(dst, overwrite); err != nil {
 		return err
 	}
@@ -84,11 +104,7 @@ func Write(ctx context.Context, dst string, overwrite bool, write func(io.Writer
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := publish(tmp.Name(), dst, overwrite); err != nil {
-		return err
-	}
-	syncDir(filepath.Dir(dst))
-	return nil
+	return publish(tmp.Name(), dst, overwrite)
 }
 
 func openSource(path string) (*os.File, fs.FileInfo, error) {
@@ -200,7 +216,7 @@ func WriteDir(ctx context.Context, dst string, build func(dir string) error) err
 	if err := os.Rename(tmp, dst); err != nil {
 		return fmt.Errorf("publicar directorio: %w", err)
 	}
-	syncDir(filepath.Dir(dst))
+	SyncDir(filepath.Dir(dst))
 	return nil
 }
 
@@ -256,9 +272,9 @@ func SkipSyncInTests() {
 	skipSync = true
 }
 
-// syncDir intenta que el cambio de nombre resista un corte de energía. No todos
-// los sistemas lo permiten y el resultado ya es visible, así que no falla.
-func syncDir(dir string) {
+// SyncDir intenta que los nombres creados en dir resistan un corte de energía. No
+// todos los sistemas lo permiten y el resultado ya es visible, así que no falla.
+func SyncDir(dir string) {
 	if runtime.GOOS == "windows" || skipSync {
 		return
 	}
