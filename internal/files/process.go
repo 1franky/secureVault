@@ -28,18 +28,34 @@ const TempPattern = ".securevault-*.tmp"
 //
 // El resultado se crea con permisos de lectura y escritura solo para el usuario.
 func Process(ctx context.Context, src, dst string, overwrite bool, transform func(io.Writer, io.Reader) error) error {
-	if err := ProcessDeferred(ctx, src, dst, overwrite, transform); err != nil {
+	if err := process(ctx, src, dst, overwrite, transform, (*os.File).Sync); err != nil {
 		return err
 	}
-	SyncDir(filepath.Dir(dst))
+	syncDir(filepath.Dir(dst))
 	return nil
 }
 
-// ProcessDeferred es como Process, pero deja pendiente confirmar en el disco el
-// nombre del resultado; su contenido sí queda confirmado. Sirve para crear muchos
-// archivos: quien llame debe usar SyncDir con cada directorio antes de darlos por
-// guardados.
+// ProcessDeferred es como Process, pero un corte de energía puede perder el resultado
+// hasta que se llame a Commit. Sirve para crear muchos archivos sin esperar al disco
+// con cada uno.
 func ProcessDeferred(ctx context.Context, src, dst string, overwrite bool, transform func(io.Writer, io.Reader) error) error {
+	return process(ctx, src, dst, overwrite, transform, sendFile)
+}
+
+// Commit confirma en el disco los archivos creados con ProcessDeferred. dirs son los
+// directorios que los contienen y file, uno cualquiera de ellos; todos deben estar en
+// el mismo dispositivo. Si falla, ninguno debe darse por guardado.
+func Commit(dirs []string, file string) error {
+	if skipSync {
+		return nil
+	}
+	for _, dir := range dirs {
+		sendDir(dir)
+	}
+	return flush(file)
+}
+
+func process(ctx context.Context, src, dst string, overwrite bool, transform func(io.Writer, io.Reader) error, sync func(*os.File) error) error {
 	in, before, err := openSource(src)
 	if err != nil {
 		return err
@@ -49,7 +65,7 @@ func ProcessDeferred(ctx context.Context, src, dst string, overwrite bool, trans
 	if info, err := os.Stat(dst); err == nil && os.SameFile(before, info) {
 		return fmt.Errorf("%s: %w", dst, domain.ErrSameFile)
 	}
-	return writeDeferred(ctx, dst, overwrite, func(w io.Writer) error {
+	return writeSynced(ctx, dst, overwrite, func(w io.Writer) error {
 		counted := &countingReader{r: in}
 		if err := transform(w, ContextReader(ctx, counted)); err != nil {
 			return err
@@ -62,19 +78,19 @@ func ProcessDeferred(ctx context.Context, src, dst string, overwrite bool, trans
 			return fmt.Errorf("%s: %w", src, domain.ErrSourceChanged)
 		}
 		return nil
-	})
+	}, sync)
 }
 
 // Write publica en dst lo que escriba write, con las mismas garantías que Process.
 func Write(ctx context.Context, dst string, overwrite bool, write func(io.Writer) error) error {
-	if err := writeDeferred(ctx, dst, overwrite, write); err != nil {
+	if err := writeSynced(ctx, dst, overwrite, write, (*os.File).Sync); err != nil {
 		return err
 	}
-	SyncDir(filepath.Dir(dst))
+	syncDir(filepath.Dir(dst))
 	return nil
 }
 
-func writeDeferred(ctx context.Context, dst string, overwrite bool, write func(io.Writer) error) error {
+func writeSynced(ctx context.Context, dst string, overwrite bool, write func(io.Writer) error, sync func(*os.File) error) error {
 	if err := checkDestination(dst, overwrite); err != nil {
 		return err
 	}
@@ -94,7 +110,7 @@ func writeDeferred(ctx context.Context, dst string, overwrite bool, write func(i
 		return err
 	}
 	if !skipSync {
-		if err := tmp.Sync(); err != nil {
+		if err := sync(tmp); err != nil {
 			return fmt.Errorf("sincronizar temporal: %w", err)
 		}
 	}
@@ -216,7 +232,7 @@ func WriteDir(ctx context.Context, dst string, build func(dir string) error) err
 	if err := os.Rename(tmp, dst); err != nil {
 		return fmt.Errorf("publicar directorio: %w", err)
 	}
-	SyncDir(filepath.Dir(dst))
+	syncDir(filepath.Dir(dst))
 	return nil
 }
 
@@ -272,9 +288,9 @@ func SkipSyncInTests() {
 	skipSync = true
 }
 
-// SyncDir intenta que los nombres creados en dir resistan un corte de energía. No
+// syncDir intenta que los nombres creados en dir resistan un corte de energía. No
 // todos los sistemas lo permiten y el resultado ya es visible, así que no falla.
-func SyncDir(dir string) {
+func syncDir(dir string) {
 	if runtime.GOOS == "windows" || skipSync {
 		return
 	}

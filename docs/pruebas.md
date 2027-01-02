@@ -84,13 +84,13 @@ para comparar las dos columnas, no con la tabla anterior, que es previa a este c
 | Restaurarlos | 2,70 s | 1,46 s |
 
 Con archivos pequeños se gana menos al escribir porque manda la confirmación en el disco.
-Confirmar los nombres una vez por carpeta, y no con cada archivo, reduce esa espera. Mejor
-tiempo de nueve rondas alternadas el mismo día, con el equipo menos cargado:
+En macOS se espera al disco una sola vez para todos los archivos. Mejor tiempo de cuatro
+rondas alternadas el mismo día, con el equipo menos cargado:
 
-| Operación, ya con 8 a la vez | Por archivo | Por carpeta |
+| Operación, ya con 8 a la vez | Una espera por archivo | Una sola espera |
 |---|---|---|
-| Añadir 300 archivos de 10 KiB | 1,27 s | 0,79 s |
-| Restaurarlos | 1,11 s | 0,67 s |
+| Añadir 300 archivos de 10 KiB | 1,31 s | 0,12 s |
+| Restaurarlos | 1,16 s | 0,11 s |
 
 ```bash
 go test -run '^$' -bench Vault -benchtime 2x ./internal/vault

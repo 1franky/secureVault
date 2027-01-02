@@ -10,14 +10,15 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 
 	"github.com/1franky/secureVault/internal/crypto"
 	"github.com/1franky/secureVault/internal/domain"
 	"github.com/1franky/secureVault/internal/files"
 )
 
-// syncDir es variable solo para las pruebas.
-var syncDir = files.SyncDir
+// commit es variable solo para las pruebas.
+var commit = files.Commit
 
 // AddReport resume lo que hizo Add.
 type AddReport struct {
@@ -68,7 +69,12 @@ func (v *Vault) Add(ctx context.Context, source string, replace bool) (AddReport
 		next := *v.manifest
 		next.Entries = append(kept, added...)
 		// El manifiesto no debe llegar al disco antes que los objetos que nombra.
-		syncDir(filepath.Join(v.dir, objectsDir))
+		if i := slices.IndexFunc(added, func(e Entry) bool { return !e.IsDir() }); i >= 0 {
+			if err := commit([]string{filepath.Join(v.dir, objectsDir)}, objectPath(v.dir, added[i].Object)); err != nil {
+				v.removeObjects(added)
+				return err
+			}
+		}
 		// Este paso los hace visibles de una vez.
 		if err := writeManifest(ctx, v.dir, v.key, &next, true); err != nil {
 			v.removeObjects(added)

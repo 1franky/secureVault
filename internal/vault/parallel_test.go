@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -139,17 +140,19 @@ func TestParallelError(t *testing.T) {
 	}
 }
 
-// TestSyncBeforePublish comprueba que los nombres se confirman una vez por
-// directorio, cuando ya están todos y antes de publicar el resultado.
-func TestSyncBeforePublish(t *testing.T) {
+// TestCommitBeforePublish comprueba que todo se confirma una sola vez antes de
+// publicar el resultado y que, si eso falla, no se publica nada.
+func TestCommitBeforePublish(t *testing.T) {
 	v, id := newVault(t)
 	src := newManyFiles(t)
-	original := syncDir
-	t.Cleanup(func() { syncDir = original })
+	original := commit
+	t.Cleanup(func() { commit = original })
+	fail := errors.New("fallo del disco")
 
-	var synced []string
-	syncDir = func(dir string) {
-		synced = append(synced, dir)
+	var result error
+	var calls [][]string
+	commit = func(dirs []string, file string) error {
+		calls = append(calls, dirs)
 		published, err := OpenWithIdentity(v.dir, id)
 		if err != nil {
 			t.Fatal(err)
@@ -157,24 +160,65 @@ func TestSyncBeforePublish(t *testing.T) {
 		if n := countObjects(t, v); n != 60 || len(published.Entries()) != 0 {
 			t.Errorf("al confirmar había %d objetos y %d entradas", n, len(published.Entries()))
 		}
+		if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() {
+			t.Errorf("archivo = %q, error = %v", file, err)
+		}
+		return errors.Join(result, original(dirs, file))
 	}
+	result = fail
+	if _, err := v.Add(t.Context(), src, false); !errors.Is(err, fail) {
+		t.Errorf("añadir con fallo: error = %v", err)
+	}
+	if n := countObjects(t, v); n != 0 || len(v.Entries()) != 0 {
+		t.Errorf("tras el fallo quedaron %d objetos y %d entradas", n, len(v.Entries()))
+	}
+	result, calls = nil, nil
 	mustAdd(t, v, src)
-	if want := []string{filepath.Join(v.dir, objectsDir)}; !slices.Equal(synced, want) {
-		t.Errorf("confirmados al añadir = %q", synced)
+	if want := [][]string{{filepath.Join(v.dir, objectsDir)}}; !reflect.DeepEqual(calls, want) {
+		t.Errorf("confirmados al añadir = %q", calls)
 	}
 
 	dst := filepath.Join(t.TempDir(), "salida")
-	synced = nil
-	syncDir = func(dir string) {
-		synced = append(synced, filepath.Base(dir))
+	calls = nil
+	commit = func(dirs []string, file string) error {
+		calls = append(calls, nil)
+		for _, dir := range dirs[1:] {
+			calls[len(calls)-1] = append(calls[len(calls)-1], filepath.Base(dir))
+		}
 		if _, err := os.Stat(dst); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("el destino ya era visible: %v", err)
 		}
+		return errors.Join(result, original(dirs, file))
 	}
+	result = fail
+	if err := v.Restore(t.Context(), dst); !errors.Is(err, fail) {
+		t.Errorf("restaurar con fallo: error = %v", err)
+	}
+	if _, err := os.Stat(dst); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("quedó un destino sin confirmar: %v", err)
+	}
+	assertNoTemps(t, filepath.Dir(dst))
+	result, calls = nil, nil
 	if err := v.Restore(t.Context(), dst); err != nil {
 		t.Fatal(err)
 	}
-	if len(synced) != 5 || !slices.Equal(synced[:4], []string{"d2", "d1", "d0", "muchos"}) {
-		t.Errorf("confirmados al restaurar = %q", synced)
+	if want := [][]string{{"d2", "d1", "d0", "muchos"}}; !reflect.DeepEqual(calls, want) {
+		t.Errorf("confirmados al restaurar = %q", calls)
+	}
+}
+
+func TestOnlyDirectories(t *testing.T) {
+	v, _ := newVault(t)
+	src := filepath.Join(t.TempDir(), "vacía")
+	if err := os.MkdirAll(filepath.Join(src, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	mustAdd(t, v, src)
+	dst := filepath.Join(t.TempDir(), "salida")
+	if err := v.Restore(t.Context(), dst); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(filepath.Join(dst, "vacía", "sub")); err != nil || !info.IsDir() {
+		t.Errorf("carpeta vacía: %v", err)
 	}
 }
